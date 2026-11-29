@@ -181,6 +181,67 @@ def usesHS3 ( analyses : Union[None,str], databasepath : Union[None,str] = None 
             return True
     return False
 
+def hasRooFit ( analyses : Union[None,str], databasepath : Union[None,str] = None ) -> bool:
+    """ check if any analysis to be validated has a RooFit statistical model.
+
+        RooFit models are announced in the analysis' globalInfo.txt via
+        statModels entries of type roofit/full_roofit (pointing to ROOT
+        workspace files). Checking those is cheap; loading the database
+        with SModelS (which would also tell us this) is not. Note the
+        'roofit' key in regionMappings does not by itself mean a roofit
+        statistical model is used.
+
+        :param analyses: comma separated analyses as given to --analyses;
+                         None, "all" or "*" means all analyses in the database
+        :param databasepath: path to the database, as given to --databasepath.
+                             Relative paths are interpreted relative to the
+                             validation folder, just like in runValidation.py.
+        :returns: True if at least one of the selected analyses uses RooFit
+    """
+    import re, fnmatch
+    if databasepath is None:
+        databasepath = "../../smodels-database"
+    dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
+    if not os.path.isabs ( dbpath ):
+        dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
+    if not os.path.isdir ( dbpath ):
+        print ( f"[slurm_validate.py] cannot look for RooFit models in {dbpath}: assuming none" )
+        return False
+    wanted = None
+    if analyses not in [ None, "", "all", "*" ]:
+        wanted = [ a.strip() for a in analyses.split(",") if a.strip() ]
+    def isSelected ( aid, dirname ):
+        if wanted is None:
+            return True
+        for pattern in wanted:
+            if ( fnmatch.fnmatchcase ( aid, pattern ) or
+                 fnmatch.fnmatchcase ( dirname, pattern ) or
+                 aid.startswith ( pattern ) or
+                 dirname.startswith ( pattern ) ):
+                return True
+        return False
+    for dirpath, dirnames, filenames in os.walk ( dbpath ):
+        dirnames[:] = [ d for d in dirnames if d != ".git" ]
+        dirname = os.path.basename ( dirpath )
+        globalInfo = os.path.join ( dirpath, "globalInfo.txt" )
+        content = ""
+        if os.path.exists ( globalInfo ):
+            with open ( globalInfo, "rt", errors="ignore" ) as f:
+                content = f.read()
+        match = re.search ( r"^\s*id\s*:\s*(\S+)", content, re.MULTILINE )
+        aid = match.group(1) if match else dirname
+        if not isSelected ( aid, dirname ):
+            continue
+        ## drop comments
+        content = re.sub ( r"(?m)#.*$", "", content )
+        ## e.g. statModels: { 'all': [ ( 'roofit', 'workspace.root' ) ] },
+        ## entries of type roofit/full_roofit, possibly spread over several
+        ## lines; only the model type counts, not keys named 'roofit'
+        statModels = re.search ( r"statModels\s*:\s*\{(.*?)\}", content, re.DOTALL )
+        if statModels and re.search ( r"['\"](?:full_)?roofit['\"]\s*,", statModels.group(1) ):
+            return True
+    return False
+
 def validate ( args : Dict, idx ) -> Union[None,int]:
     """ run validation with ini file 
     :param inifile: ini file, should reside in smodels-utils/validation/
@@ -197,6 +258,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     :param expectationType: expectationType, replace @@EXPECTATIONTYPE@@ in inifile
     :param limit_points: run over only that many points
     :param model: the model to use (default)
+    :param template_file: template shell script for the slurm job [validate_template.sh]
   
     :param idx: 0 for the first job, 1 for all others
     :returns: jobid
@@ -216,6 +278,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     limit_points = args["limit_points"]
     generatedata = args["generate_data"]
     dataselector = args["dataselector"]
+    template_file = args.get ( "template_file", "validate_template.sh" )
     if topo in [ None, "all" ]:
         topo = "*"
     if analyses == None:
@@ -295,7 +358,12 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
             print ( f"[slurm_validate.py] ERROR we are in continue mode, but no limitPoints has been defined!" )
             sys.exit()
 
-    with open ( f"{codedir}/smodels-utils/clip/validate_template.sh", "rt" ) as f:
+    template_path = template_file
+    if not os.path.isabs ( template_path ):
+        clip_path = os.path.join ( f"{codedir}/smodels-utils/clip", template_path )
+        if os.path.exists ( clip_path ) or not os.path.exists ( template_path ):
+            template_path = clip_path
+    with open ( template_path, "rt" ) as f:
         lines = f.readlines()
         f.close()
     # filename = tempfile.mktemp(prefix="_V",suffix=".sh",dir="")
@@ -355,11 +423,14 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     #ram = 1. * nproc
     ## pyhs3 is RAM hungry, but only if the analysis actually uses an HS3 model
     hasHS3 = usesHS3 ( analyses, databasepath )
-    if hasHS3:
+    # hasHS3 = True
+    ## spey-roofit is also RAM hungry, but only if the analysis actually uses a RooFit model
+    roofit = hasRooFit ( analyses, databasepath )
+    if hasHS3 or roofit:
         ram = int ( 12.0 + 4 * nprocesses )
     else:
         ram = int ( 2.5 + .6 * nprocesses )
-    # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, requesting {ram}G of RAM" )
+    # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, RooFit model: {roofit}, requesting {ram}G of RAM" )
     # ncpus = nproc # int(nproc*1.5)
     ncpus = int(nprocesses*2.5)
     cmd += [ "--mem", f"{ram}G" ]
@@ -477,6 +548,8 @@ def main():
                         type=str, default=None )
     argparser.add_argument ( '-V', '--validate', help='run validation with ini file that resides in smodels-utils/validation/inifiles/ [default.ini]',
                         type=str, default = "default.ini" )
+    argparser.add_argument ( '--template_file', help='template shell script for the slurm job; absolute path, or name in smodels-utils/clip [validate_template.sh]',
+                        type=str, default = "validate_template.sh" )
     argparser.add_argument ( '--tempname', help='name of temp files to use, without extension, e.g. _Vx9fmn28x. Files and folders will be named accordingly. None for random temp name. Use this for multi-cpu mode [None]',
                         type=str, default = None )
     argparser.add_argument ( '--validationfolder', help='the name of the validation folder [validation]',
