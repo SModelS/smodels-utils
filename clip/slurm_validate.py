@@ -391,7 +391,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     if hasHS3:
         ram = int ( 12.0 + 4 * nprocesses )
     elif roofit:
-        ram = int ( 8.0 + 3 * nprocesses )
+        ram = int ( 6.0 + 2.5 * nprocesses )
     else:
         ram = int ( 2.5 + .6 * nprocesses )
     # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, RooFit model: {roofit}, requesting {ram}G of RAM" )
