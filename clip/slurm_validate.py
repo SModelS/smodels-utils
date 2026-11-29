@@ -123,89 +123,49 @@ def queryStats ( maxsteps : Union[None,int] = None ):
             running_stats.running_stats( "_V" )
             print()
 
-def usesHS3 ( analyses : Union[None,str], databasepath : Union[None,str] = None ) -> bool:
-    """ check if any analysis to be validated has an HS3 statistical model.
+## per model type: glob patterns for model files in the analysis folder,
+## used in addition to statModels entries in globalInfo.txt
+_MODEL_TYPE_FILE_GLOBS = {
+    "hs3": [ "*hs3*.json" ],  ## e.g. hs3_model.json or bOnlyFit_postFit__w.hs3.json
+    "roofit": [],             ## roofit workspaces are picked up via statModels only
+}
 
-        HS3 models are announced in the analysis' globalInfo.txt via statModels
-        entries of type hs3/full_hs3 and/or by hs3 json files in the analysis
-        folder. Checking those is cheap; loading the database with SModelS
-        (which would also tell us this) is not.
+def hasModelOfType ( model_type : str, analyses : Union[None,str] = None,
+                     databasepath : Union[None,str] = None ) -> bool:
+    """ check if any analysis to be validated has a statistical model of type
+        `model_type`, i.e. "hs3" or "roofit".
 
+        Models are announced in the analysis' globalInfo.txt via statModels
+        entries of type <model_type>/full_<model_type> (hs3 json files, or
+        roofit ROOT workspace files); hs3 models can additionally be announced
+        by hs3 json files in the analysis folder. Checking those is cheap;
+        loading the database with SModelS (which would also tell us this) is
+        not. Note the '<model_type>' key in regionMappings does not by itself
+        mean such a statistical model is used.
+
+        :param model_type: statModels type, "hs3" or "roofit"
         :param analyses: comma separated analyses as given to --analyses;
                          None, "all" or "*" means all analyses in the database
         :param databasepath: path to the database, as given to --databasepath.
                              Relative paths are interpreted relative to the
                              validation folder, just like in runValidation.py.
-        :returns: True if at least one of the selected analyses uses HS3
+        :returns: True if at least one of the selected analyses uses `model_type`
     """
     import re, fnmatch
+    model_type = model_type.strip().lower()
+    if model_type.startswith ( "full_" ):
+        model_type = model_type[len("full_"):]   ## full_hs3 -> hs3, full_roofit -> roofit
+    fileGlobs = _MODEL_TYPE_FILE_GLOBS.get ( model_type, [] )
+    ## statModels tuple entry, e.g. ( 'hs3', 'hs3_model.json' ),
+    ## ( 'full_roofit', 'workspace.root' ); only the model type counts
+    typePattern = r"['\"](?:full_)?%s['\"]\s*," % re.escape ( model_type )
     if databasepath is None:
         databasepath = "../../smodels-database"
     dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
     if not os.path.isabs ( dbpath ):
         dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
     if not os.path.isdir ( dbpath ):
-        print ( f"[slurm_validate.py] cannot look for HS3 models in {dbpath}: assuming none" )
-        return False
-    wanted = None
-    if analyses not in [ None, "", "all", "*" ]:
-        wanted = [ a.strip() for a in analyses.split(",") if a.strip() ]
-    def isSelected ( aid, dirname ):
-        if wanted is None:
-            return True
-        for pattern in wanted:
-            if ( fnmatch.fnmatchcase ( aid, pattern ) or
-                 fnmatch.fnmatchcase ( dirname, pattern ) or
-                 aid.startswith ( pattern ) or
-                 dirname.startswith ( pattern ) ):
-                return True
-        return False
-    for dirpath, dirnames, filenames in os.walk ( dbpath ):
-        dirnames[:] = [ d for d in dirnames if d != ".git" ]
-        dirname = os.path.basename ( dirpath )
-        globalInfo = os.path.join ( dirpath, "globalInfo.txt" )
-        content = ""
-        if os.path.exists ( globalInfo ):
-            with open ( globalInfo, "rt", errors="ignore" ) as f:
-                content = f.read()
-        match = re.search ( r"^\s*id\s*:\s*(\S+)", content, re.MULTILINE )
-        aid = match.group(1) if match else dirname
-        if not isSelected ( aid, dirname ):
-            continue
-        ## e.g. statModels: { 'all': [ ( 'full_hs3', 'hs3_model.json' ) ] }
-        for line in content.splitlines():
-            if "hs3" in line.lower() and "statmodels" in line.lower():
-                return True
-        ## e.g. hs3_model.json or bOnlyFit_postFit__w.hs3.json
-        if glob.glob ( os.path.join ( dirpath, "*hs3*.json" ) ):
-            return True
-    return False
-
-def hasRooFit ( analyses : Union[None,str], databasepath : Union[None,str] = None ) -> bool:
-    """ check if any analysis to be validated has a RooFit statistical model.
-
-        RooFit models are announced in the analysis' globalInfo.txt via
-        statModels entries of type roofit/full_roofit (pointing to ROOT
-        workspace files). Checking those is cheap; loading the database
-        with SModelS (which would also tell us this) is not. Note the
-        'roofit' key in regionMappings does not by itself mean a roofit
-        statistical model is used.
-
-        :param analyses: comma separated analyses as given to --analyses;
-                         None, "all" or "*" means all analyses in the database
-        :param databasepath: path to the database, as given to --databasepath.
-                             Relative paths are interpreted relative to the
-                             validation folder, just like in runValidation.py.
-        :returns: True if at least one of the selected analyses uses RooFit
-    """
-    import re, fnmatch
-    if databasepath is None:
-        databasepath = "../../smodels-database"
-    dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
-    if not os.path.isabs ( dbpath ):
-        dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
-    if not os.path.isdir ( dbpath ):
-        print ( f"[slurm_validate.py] cannot look for RooFit models in {dbpath}: assuming none" )
+        print ( f"[slurm_validate.py] cannot look for {model_type} models in {dbpath}: assuming none" )
         return False
     wanted = None
     if analyses not in [ None, "", "all", "*" ]:
@@ -234,12 +194,15 @@ def hasRooFit ( analyses : Union[None,str], databasepath : Union[None,str] = Non
             continue
         ## drop comments
         content = re.sub ( r"(?m)#.*$", "", content )
-        ## e.g. statModels: { 'all': [ ( 'roofit', 'workspace.root' ) ] },
-        ## entries of type roofit/full_roofit, possibly spread over several
-        ## lines; only the model type counts, not keys named 'roofit'
+        ## e.g. statModels: { 'all': [ ( 'hs3', 'hs3_model.json' ) ] },
+        ## possibly spread over several lines
         statModels = re.search ( r"statModels\s*:\s*\{(.*?)\}", content, re.DOTALL )
-        if statModels and re.search ( r"['\"](?:full_)?roofit['\"]\s*,", statModels.group(1) ):
+        if statModels and re.search ( typePattern, statModels.group(1) ):
             return True
+        ## model files in the analysis folder
+        for pattern in fileGlobs:
+            if glob.glob ( os.path.join ( dirpath, pattern ) ):
+                return True
     return False
 
 def validate ( args : Dict, idx ) -> Union[None,int]:
@@ -422,12 +385,13 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         cmd += [ "--time", f"{time * 60 - 1}" ]
     #ram = 1. * nproc
     ## pyhs3 is RAM hungry, but only if the analysis actually uses an HS3 model
-    hasHS3 = usesHS3 ( analyses, databasepath )
-    # hasHS3 = True
+    hasHS3 = hasModelOfType ( "hs3", analyses, databasepath )
     ## spey-roofit is also RAM hungry, but only if the analysis actually uses a RooFit model
-    roofit = hasRooFit ( analyses, databasepath )
-    if hasHS3 or roofit:
+    roofit = hasModelOfType ( "roofit", analyses, databasepath )
+    if hasHS3:
         ram = int ( 12.0 + 4 * nprocesses )
+    elif roofit:
+        ram = int ( 8.0 + 3 * nprocesses )
     else:
         ram = int ( 2.5 + .6 * nprocesses )
     # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, RooFit model: {roofit}, requesting {ram}G of RAM" )
