@@ -198,7 +198,10 @@ def submit ( mN2, mC1, mN1, options ):
     # create a small batch script with a unique name, overwriting any old one
     submitdir = Path ( "submit" )
     submitdir.mkdir ( exist_ok = True )
-    script = submitdir / f"{jobname}_mN2{mN2}_mC1{mC1}_mN1{mN1}.sh"
+    jname = f"{txname}"
+    if options.get ( "analysis" ):
+        jname = f"{options['analysis']}_{txname}"
+    script = submitdir / f"{jname}_mN2_{mN2}_mC1_{mC1}_mN1_{mN1}.sh"
     scriptcontent = "#!/bin/bash\n\n"
 
     scriptcontent += "# the script removes itself once the job has finished\n"
