@@ -1199,7 +1199,8 @@ def prettyAxesV2 ( txname : str, axes : str ) -> Union[None,str]:
     if type(axes) == type(None):
         return "axis unknown"
     #Build axes object (depending on symmetric or asymmetric branches:
-    axes = eval(axes)
+    if type(axes) in [ str, bytes ]:
+        axes = eval(axes)
     if txname == 'THSCPM2b':
         return rootToLatex ( ['m_{#tilde{#tau}} = (x,y)', ], outputtype )
     if txname == 'THSCPM4':

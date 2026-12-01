@@ -174,7 +174,7 @@ def _isOneDimensional ( content : dict ) -> bool:
         return False
     meta = content["meta"]
     return meta is not None and len ( meta ) > 0 and "axes" in meta[0] \
-            and not "y" in meta[0]["axes"]
+            and not "y" in str ( meta[0]["axes"] )
 
 
 def _delegateTo1DRatio ( contents : list, options : dict ) -> bool:
