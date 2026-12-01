@@ -1005,7 +1005,7 @@ class ValidationObjsBase():
         Dict['slhafile']=slhafile
         Dict['axes']=varsDict
         if type(dt)==float:
-            Dict["t"]=round(dt,3) ## in seconds
+            Dict["t[s]"]=round(dt,3) ## in seconds
         if len(leadingDSes)>self.leadingDSThreshold:
             s = []
             n = self.options["keepTopNSRs"]
@@ -1364,7 +1364,7 @@ class ValidationObjsBase():
         for d in self.data:
             if not "t" in d:
                 continue
-            tot += d["t"]
+            tot += d["t[s]"]
             n += 1
         if n == 0:
             return 0.
