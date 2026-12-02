@@ -429,7 +429,7 @@ def getExclusionCurvesFor(jsonfile : os.PathLike , txname : Union[str,None]=None
     ret = {}
     maxes = axes
     if maxes != None:
-        maxes = axes.replace(" ","").strip()
+        maxes = str(maxes).replace(" ","").strip()
     from sympy import var
     x,y,z,w = var('x y z w')
     caxes = eval ( maxes )

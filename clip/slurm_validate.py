@@ -135,29 +135,49 @@ def queryStats ( maxsteps : Union[None,int] = None ):
             running_stats.running_stats( "_V" )
             print()
 
-def usesHS3 ( analyses : Union[None,str], databasepath : Union[None,str] = None ) -> bool:
-    """ check if any analysis to be validated has an HS3 statistical model.
+## per model type: glob patterns for model files in the analysis folder,
+## used in addition to statModels entries in globalInfo.txt
+_MODEL_TYPE_FILE_GLOBS = {
+    "hs3": [ "*hs3*.json" ],  ## e.g. hs3_model.json or bOnlyFit_postFit__w.hs3.json
+    "roofit": [],             ## roofit workspaces are picked up via statModels only
+}
 
-        HS3 models are announced in the analysis' globalInfo.txt via statModels
-        entries of type hs3/full_hs3 and/or by hs3 json files in the analysis
-        folder. Checking those is cheap; loading the database with SModelS
-        (which would also tell us this) is not.
+def hasModelOfType ( model_type : str, analyses : Union[None,str] = None,
+                     databasepath : Union[None,str] = None ) -> bool:
+    """ check if any analysis to be validated has a statistical model of type
+        `model_type`, i.e. "hs3" or "roofit".
 
+        Models are announced in the analysis' globalInfo.txt via statModels
+        entries of type <model_type>/full_<model_type> (hs3 json files, or
+        roofit ROOT workspace files); hs3 models can additionally be announced
+        by hs3 json files in the analysis folder. Checking those is cheap;
+        loading the database with SModelS (which would also tell us this) is
+        not. Note the '<model_type>' key in regionMappings does not by itself
+        mean such a statistical model is used.
+
+        :param model_type: statModels type, "hs3" or "roofit"
         :param analyses: comma separated analyses as given to --analyses;
                          None, "all" or "*" means all analyses in the database
         :param databasepath: path to the database, as given to --databasepath.
                              Relative paths are interpreted relative to the
                              validation folder, just like in runValidation.py.
-        :returns: True if at least one of the selected analyses uses HS3
+        :returns: True if at least one of the selected analyses uses `model_type`
     """
     import re, fnmatch
+    model_type = model_type.strip().lower()
+    if model_type.startswith ( "full_" ):
+        model_type = model_type[len("full_"):]   ## full_hs3 -> hs3, full_roofit -> roofit
+    fileGlobs = _MODEL_TYPE_FILE_GLOBS.get ( model_type, [] )
+    ## statModels tuple entry, e.g. ( 'hs3', 'hs3_model.json' ),
+    ## ( 'full_roofit', 'workspace.root' ); only the model type counts
+    typePattern = r"['\"](?:full_)?%s['\"]\s*," % re.escape ( model_type )
     if databasepath is None:
         databasepath = "../../smodels-database"
     dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
     if not os.path.isabs ( dbpath ):
         dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
     if not os.path.isdir ( dbpath ):
-        print ( f"[slurm_validate.py] cannot look for HS3 models in {dbpath}: assuming none" )
+        print ( f"[slurm_validate.py] cannot look for {model_type} models in {dbpath}: assuming none" )
         return False
     wanted = None
     if analyses not in [ None, "", "all", "*" ]:
@@ -184,13 +204,17 @@ def usesHS3 ( analyses : Union[None,str], databasepath : Union[None,str] = None 
         aid = match.group(1) if match else dirname
         if not isSelected ( aid, dirname ):
             continue
-        ## e.g. statModels: { 'all': [ ( 'full_hs3', 'hs3_model.json' ) ] }
-        for line in content.splitlines():
-            if "hs3" in line.lower() and "statmodels" in line.lower():
-                return True
-        ## e.g. hs3_model.json or bOnlyFit_postFit__w.hs3.json
-        if glob.glob ( os.path.join ( dirpath, "*hs3*.json" ) ):
+        ## drop comments
+        content = re.sub ( r"(?m)#.*$", "", content )
+        ## e.g. statModels: { 'all': [ ( 'hs3', 'hs3_model.json' ) ] },
+        ## possibly spread over several lines
+        statModels = re.search ( r"statModels\s*:\s*\{(.*?)\}", content, re.DOTALL )
+        if statModels and re.search ( typePattern, statModels.group(1) ):
             return True
+        ## model files in the analysis folder
+        for pattern in fileGlobs:
+            if glob.glob ( os.path.join ( dirpath, pattern ) ):
+                return True
     return False
 
 def validate ( args : Dict, idx ) -> Union[None,int]:
@@ -209,6 +233,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     :param expectationType: expectationType, replace @@EXPECTATIONTYPE@@ in inifile
     :param limit_points: run over only that many points
     :param model: the model to use (default)
+    :param template_file: template shell script for the slurm job [validate_template.sh]
   
     :param idx: 0 for the first job, 1 for all others
     :returns: jobid
@@ -229,6 +254,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     generatedata = args["generate_data"]
     dataselector = args["dataselector"]
     containerize = args.get("containerize", False)
+    template_file = args.get ( "template_file", "validate_template.sh" )
     if topo in [ None, "all" ]:
         topo = "*"
     if analyses == None:
@@ -308,7 +334,12 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
             print ( f"[slurm_validate.py] ERROR we are in continue mode, but no limitPoints has been defined!" )
             sys.exit()
 
-    with open ( f"{codedir}/smodels-utils/clip/validate_template.sh", "rt" ) as f:
+    template_path = template_file
+    if not os.path.isabs ( template_path ):
+        clip_path = os.path.join ( f"{codedir}/smodels-utils/clip", template_path )
+        if os.path.exists ( clip_path ) or not os.path.exists ( template_path ):
+            template_path = clip_path
+    with open ( template_path, "rt" ) as f:
         lines = f.readlines()
         f.close()
     # filename = tempfile.mktemp(prefix="_V",suffix=".sh",dir="")
@@ -390,12 +421,16 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         cmd += [ "--time", f"{time * 60 - 1}" ]
     #ram = 1. * nproc
     ## pyhs3 is RAM hungry, but only if the analysis actually uses an HS3 model
-    hasHS3 = usesHS3 ( analyses, databasepath )
+    hasHS3 = hasModelOfType ( "hs3", analyses, databasepath )
+    ## spey-roofit is also RAM hungry, but only if the analysis actually uses a RooFit model
+    roofit = hasModelOfType ( "roofit", analyses, databasepath )
     if hasHS3:
         ram = int ( 12.0 + 4 * nprocesses )
+    elif roofit:
+        ram = int ( 4.5 + 1.5 * nprocesses )
     else:
         ram = int ( 2.5 + .6 * nprocesses )
-    # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, requesting {ram}G of RAM" )
+    # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, RooFit model: {roofit}, requesting {ram}G of RAM" )
     # ncpus = nproc # int(nproc*1.5)
     ncpus = int(nprocesses*2.5)
     cmd += [ "--mem", f"{ram}G" ]
@@ -513,6 +548,8 @@ def main():
                         type=str, default=None )
     argparser.add_argument ( '-V', '--validate', help='run validation with ini file that resides in smodels-utils/validation/inifiles/ [default.ini]',
                         type=str, default = "default.ini" )
+    argparser.add_argument ( '--template_file', help='template shell script for the slurm job; absolute path, or name in smodels-utils/clip [validate_template.sh]',
+                        type=str, default = "validate_template.sh" )
     argparser.add_argument ( '--tempname', help='name of temp files to use, without extension, e.g. _Vx9fmn28x. Files and folders will be named accordingly. None for random temp name. Use this for multi-cpu mode [None]',
                         type=str, default = None )
     argparser.add_argument ( '--validationfolder', help='the name of the validation folder [validation]',

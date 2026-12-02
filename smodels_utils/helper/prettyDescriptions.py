@@ -1069,9 +1069,10 @@ def getParticleNames ( smsstring : str ) -> Dict:
         ret[int(numbers[0])]=name
     return ret
 
-def prettyAxes ( txn: str, axes : str, dataMap : Union[dict,None] = None ) -> str:
-    # get pretty axes, v2 and v3 alike
-    if "{" in axes:
+def prettyAxes ( txn: str, axes : Union[str,dict], dataMap : Union[dict,None] = None ) -> str:
+    # get pretty axes, v2 and v3 alike. v3 axes can be given either as a
+    # dict or as the string representation of a dict.
+    if type ( axes ) == dict or ( type ( axes ) in [ str, bytes ] and "{" in str ( axes ) ):
         return prettyAxesV3 ( txn, axes, dataMap )
     return prettyAxesV2 ( txn, axes )
 
@@ -1104,10 +1105,11 @@ def compressSLeptons ( pid : Union[int,Set] ) -> Set:
         ret.add ( p )
     return ret
 
-def prettyAxesV3( txn : str, axes : str, dataMap : dict ) -> str:
+def prettyAxesV3( txn : str, axes : Union[str,dict], dataMap : dict ) -> str:
     """
     get a description of the axes of validation plot
 
+    :param axes: the axes, either as dict or as string representation of a dict
     :param validationPlot: the validationPlot object. FIXME obsolete?
     :param txn: the txname
     :return: string, describing the axes, e.g. x=m(C1)=m(N2), y=m(N1)
@@ -1138,7 +1140,7 @@ def prettyAxesV3( txn : str, axes : str, dataMap : dict ) -> str:
     #                         2: (3, 'totalwidth', 1.00E+00 [GeV]),
     # the opids look like {'M1': LSP, 'M0': X2Z, 'm0': X1W}
     # the pids look like {'M1': 'm($\\tilde{\\chi}_1^0$)', 'M0': 'm($\\tilde{\\chi}_2^0$)', 'm0': 'm($\\tilde{\\chi}_1^\\pm$)'}
-    axisMap = eval ( axes )
+    axisMap = dict ( axes ) if type ( axes ) == dict else eval ( axes )
     for k,v in axisMap.items():
         if type(v) == str and v.endswith ( ".0" ):
             axisMap[k]=v[:-2]
@@ -1199,7 +1201,8 @@ def prettyAxesV2 ( txname : str, axes : str ) -> Union[None,str]:
     if type(axes) == type(None):
         return "axis unknown"
     #Build axes object (depending on symmetric or asymmetric branches:
-    axes = eval(axes)
+    if type(axes) in [ str, bytes ]:
+        axes = eval(axes)
     if txname == 'THSCPM2b':
         return rootToLatex ( ['m_{#tilde{#tau}} = (x,y)', ], outputtype )
     if txname == 'THSCPM4':
@@ -1302,6 +1305,8 @@ def prettyAxesV2 ( txname : str, axes : str ) -> Union[None,str]:
     for i,eq in enumerate(ax):
         eq = roundme(eq )
         axStr = f"{massStrings[i].strip()}={eq!s}"
+        # keep primes (e.g. Z') when dropping quotes from sympy reprs
+        axStr = axStr.replace ( "Z'", "Z^{\\prime}" )
         niceAxes.append(axStr.replace("'",""))
 
     return rootToLatex ( niceAxes, outputtype )

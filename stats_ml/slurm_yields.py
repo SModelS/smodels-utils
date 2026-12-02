@@ -183,7 +183,7 @@ def submit ( mN2, mC1, mN1, options ):
     yields_cmd += [ "--mN1", f"{mN1}", "--mC1", f"{mC1}", "--mN2", f"{mN2}" ]
     yields_cmd += [ "--compute_xsecs" ]
     for option, value in options.items():
-        if option in [ "grid", "all", "point", "txname", "analysis", "time" ]:
+        if option in [ "grid", "all", "point", "txname", "analysis", "time", "spey_rootfit" ]:
             continue
         if type(value)==bool:
             if value == True:
@@ -198,7 +198,10 @@ def submit ( mN2, mC1, mN1, options ):
     # create a small batch script with a unique name, overwriting any old one
     submitdir = Path ( "submit" )
     submitdir.mkdir ( exist_ok = True )
-    script = submitdir / f"{jobname}_mN2{mN2}_mC1{mC1}_mN1{mN1}.sh"
+    jname = f"{txname}"
+    if options.get ( "analysis" ):
+        jname = f"{options['analysis']}_{txname}"
+    script = submitdir / f"{jname}_mN2_{mN2}_mC1_{mC1}_mN1_{mN1}.sh"
     scriptcontent = "#!/bin/bash\n\n"
 
     scriptcontent += "# the script removes itself once the job has finished\n"
@@ -259,6 +262,10 @@ def submit ( mN2, mC1, mN1, options ):
         if val:
             scriptcontent += f"export {var}={shlex.quote(val)}\n"
 
+    # optionally activate the spey-roofit environment just before running the yields creator
+    if options.get ( "spey_rootfit", False ):
+        scriptcontent += "source ~/git/spey-roofit/spey_env\n"
+
     scriptcontent += " ".join ( shlex.quote(i) for i in yields_cmd ) + "\n"
     with open ( script, "wt" ) as f:
         f.write ( scriptcontent )
@@ -274,6 +281,8 @@ def submit ( mN2, mC1, mN1, options ):
     cmd += [ str(script) ]
     joblines = [ f"{' '.join(cmd)}" ]
     if options["dry_run"]:
+        for jobline in joblines:
+            print ( f" - dry_run: {jobline}" )
         queueJobPrint ( joblines )
         return
     import subprocess
@@ -350,6 +359,9 @@ if __name__ == "__main__":
     ap.add_argument( '--rm_temp',
             help='remove all *.temp files in outputdir before running',
             action='store_true')
+    ap.add_argument( '--spey-rootfit',
+            help='source ~/git/spey-roofit/spey_env in the batch scripts before running yieldsCreator.py',
+            action='store_true')
     ap.add_argument( '--dmMothers',
             help='dm(mothers) for the grid [50]', type=int, default = 50 )
     ap.add_argument( '--minMothers',
@@ -359,7 +371,7 @@ if __name__ == "__main__":
     ap.add_argument( '--dmN1',
             help='dm(LSP) for the grid [30]', type=int, default = 30 )
     ap.add_argument( '--max_dm',
-            help='max_dm between mothers and LSP [80]', type=int, default = 80 )
+            help='max_dm between mothers and LSP [None]', type=int, default = int(1e6) )
     ap.add_argument( '--min_dm',
             help='min_dm between mothers and LSP [0]', type=int, default = 1 )
     ap.add_argument( '--minN1',
