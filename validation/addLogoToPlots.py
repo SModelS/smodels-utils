@@ -35,18 +35,24 @@ def addLogo( filename : str, logo : Union[str,None] = None,
         addLogoToPng ( filename, logo, dpi, y_offset )
 
 def addLogoToPng ( filename : str, logo : str|None = None,
-                   dpi : int|None = None, y_offset : float = 0 ):
+                   dpi : int|None = None, y_offset : float = 0 ) -> bool:
     """ slap our logo onto a png file
     :param filename: path to the original plot (pdf or png)
     :param logo: path to the logo png image. If None, use default.
     :param dpi: plot is at that dpi
     :param y_offset: specify an optional offset in y
+    
+    :returns: true if succeeds
     """
     if logo == None:
         logo = f'{os.path.dirname(__file__)}/smodels-transparent.png'
-    from PIL import Image
+    from PIL import Image, UnidentifiedImageError
     #Open original plot
-    im = Image.open(filename)
+    try:
+        im = Image.open(filename)
+    except UnidentifiedImageError as e:
+        print ( f"[addLogoToPlots] error {e} for {filename} -- will not add logo" ) 
+        return False
     if im.mode != 'RGBA':
         im = im.convert('RGBA')            
     #Open logo image
@@ -88,6 +94,7 @@ def addLogoToPng ( filename : str, logo : str|None = None,
     except OSError as e:
         print ( f"[addLogoToPlots] could not rename {tmpF} to {filename}: {e}. Will try to move." )
         shutil.move ( tmpF, filename )
+    return True
 
 def addLogoToPdf ( filename : str, logo : str|None = None,
                    dpi : int|None = None, y_offset : float = 0 ):
