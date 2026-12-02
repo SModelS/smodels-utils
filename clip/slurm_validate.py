@@ -407,8 +407,8 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     cmd = [ "sbatch" ]
     #cmd += [ "--error", f"{outputsdir}/validate-%j.out",
     #         "--output", f"{outputsdir}/validate-%j.out" ]
-    cmd += [ "--error", f"{outputsdir}/{tempdir}.out",
-             "--output", f"{outputsdir}/{tempdir}.out" ]
+    cmd += [ "--error", f"{outputsdir}/{tempdir}-%j.out",
+             "--output", f"{outputsdir}/{tempdir}-%j.out" ]
     # cmd += [ "--ntasks-per-node", str(nproc) ]
     if True:
         # time = 48
