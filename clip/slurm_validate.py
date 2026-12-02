@@ -25,6 +25,18 @@ def mkdir ( Dir : os.PathLike ):
         cmd = f"mkdir {Dir}"
         subprocess.getoutput ( cmd )
 
+def createValidateContainerScript ( script : str ) -> str:
+    """ wrap a validation script in the singularity container template """
+    container = script.replace(".sh","_container.sh")
+    template = f"{codedir}/smodels-utils/clip/container_template.sh"
+    with open ( template, "rt" ) as f:
+        txt = f.read()
+    txt = txt.replace( "@@SCRIPT@@", script )
+    with open ( container, "wt" ) as f:
+        f.write ( txt )
+    os.chmod( container, 0o755 )
+    return container
+
 def cancelAllValidaters():
     o = subprocess.getoutput ( f"{SQUEUE} | grep _V" )
     lines = o.split("\n")
@@ -216,6 +228,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     limit_points = args["limit_points"]
     generatedata = args["generate_data"]
     dataselector = args["dataselector"]
+    containerize = args.get("containerize", False)
     if topo in [ None, "all" ]:
         topo = "*"
     if analyses == None:
@@ -310,6 +323,16 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         python_exe = "/usr/bin/env python3"
     if os.path.exists ( "/scratch-cbe" ):
         python_exe = "/usr/bin/env python3"
+    venv_activate = f"/scratch-cbe/users/{os.environ['USER']}/.venvs/default/bin/activate"
+    if not containerize or not os.path.exists ( venv_activate ):
+        venv_activate = None
+    pythonpath = None
+    if containerize:
+        userdir = f"/users/{os.environ['USER']}/git"
+        paths = [ f"{userdir}/{p}" for p in
+                  [ "smodels", "smodels-utils", "protomodels" ] ]
+        paths += [ userdir, f"{userdir}/spey" ]
+        pythonpath = f"export PYTHONPATH={':'.join(paths)}:$PYTHONPATH"
     ## all jobs but the first share binaryIdx 1 and thus the same script.
     ## Only write it when it does not exist yet (or its contents changed),
     ## otherwise --repeat would recreate the very same _1.sh over and over.
@@ -323,6 +346,15 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         newline = newline.replace("@@ORIGINIFILE@@", inifile  )
         newline = newline.replace("@@KEEP@@", skeep )
         newline = newline.replace("@@PYTHON_EXE@@", python_exe )
+        if venv_activate is not None:
+            newline = newline.replace ( "@@VENV_ACTIVATE@@",
+                                        f"source {venv_activate}" )
+        else:
+            newline = newline.replace ( "@@VENV_ACTIVATE@@", "" )
+        if pythonpath is not None:
+            newline = newline.replace ( "@@PYTHONPATH@@", pythonpath )
+        else:
+            newline = newline.replace ( "@@PYTHONPATH@@", "" )
         script += newline
     needToWrite = True
     if os.path.exists ( newFile ):
@@ -337,6 +369,10 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     if not os.path.exists ( tdir ):
         os.mkdir ( tdir )
     os.chmod( newFile, 0o755 ) # 1877 is 0o755
+    submitFile = newFile
+    if containerize:
+        submitFile = createValidateContainerScript ( newFile )
+        print ( f"[slurm_validate.py] containerizing: {submitFile}" )
     cmd = [ "sbatch" ]
     #cmd += [ "--error", f"{outputsdir}/validate-%j.out",
     #         "--output", f"{outputsdir}/validate-%j.out" ]
@@ -364,7 +400,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     ncpus = int(nprocesses*2.5)
     cmd += [ "--mem", f"{ram}G" ]
     cmd += [ "-c", f"{ncpus}" ] # allow for 200% per process
-    cmd += [ newFile ]
+    cmd += [ submitFile ]
     # cmd += [ "./run_bakery.sh" ]
     print ( f"[slurm_validate.py] submitting {' '.join ( cmd )}" )
     if not dry_run:
@@ -494,6 +530,9 @@ def main():
     argparser.add_argument ( '-r', '--repeat', nargs='?', help='repeat submission n times [1]',
                         type=int, default=1 )
     argparser.add_argument ( '--spey', help='use spey statistics',
+            action="store_true" )
+    argparser.add_argument ( '--containerize',
+            help='run runValidation.py inside a singularity container (like slurm_walk)',
             action="store_true" )
     argparser.add_argument ( '--cancel_all', help='cancel all validaters',
             action="store_true" )
