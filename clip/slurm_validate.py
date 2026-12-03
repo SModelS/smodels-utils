@@ -531,6 +531,9 @@ def main():
     argparser.add_argument ( '-k','--keep',
             help='keep the temporary files,do not remove them afterwards',
             action="store_true" )
+    argparser.add_argument ( '--continue', dest='continue_',
+            help='continue a previous run: do not submit the first job (index 0), use index 1 for all jobs instead',
+            action="store_true" )
     argparser.add_argument ( '-j','--usefulljsonlikelihoods',
             help='use the json file specification given in the full json files (if defined)',
             action="store_true" )
@@ -634,7 +637,10 @@ def main():
         args.keep = True
     jobids = []
     for i in range(args.repeat):
-        jobid = validate ( vars ( args ), i )
+        ## in continue mode the first job (the one that generates the data)
+        ## has already been run, so skip index 0 and use index 1 for all jobs
+        idx = 1 if args.continue_ else i
+        jobid = validate ( vars ( args ), idx )
         args.generate_data = "ondemand"
         if jobid != None:
             jobids.append ( jobid )
