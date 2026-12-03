@@ -111,6 +111,21 @@ class ProgressBarHandler:
             p.terminate()
         self.rmFile()
 
+def sortAxesKeys ( axes ):
+    """ return axes with the keys sorted lexicographically, if axes is a
+    dictionary. Otherwise return axes unchanged.
+
+    This is used when writing the validation dictionary files, so that the
+    "axes" entries have a stable, sorted ordering.
+    """
+    if not isinstance ( axes, dict ):
+        return axes
+    try:
+        keys = sorted ( axes.keys() )
+    except TypeError: # mixed key types cannot be compared directly
+        keys = sorted ( axes.keys(), key = str )
+    return { k: axes[k] for k in keys }
+
 def sha1sum(filename : os.PathLike ) -> str:
     """ get sha1 hash sums for the tarballs
     :returns: sha1 hashsum
@@ -1406,6 +1421,10 @@ class ValidationObjsBase():
         self.pprint ( f"saving {len(self.data)} points to {datafile}" )
         #Save data to file
         f = open(datafile,'w')
+        # make sure that axes dictionaries are sorted lexicographically by key
+        for point in self.data:
+            if isinstance ( point, dict ) and isinstance ( point.get("axes"), dict ):
+                point["axes"] = sortAxesKeys ( point["axes"] )
         dataStr = streamlineValidationData ( self.data )
         f.write(f"validationData = {dataStr}\n")
         from smodels import installation
@@ -1424,6 +1443,7 @@ class ValidationObjsBase():
                 axes = eval ( axes )
             except Exception as e:
                 pass
+        axes = sortAxesKeys ( axes )
         meta = { "smodelsver": installation.version(), "axes": axes,
                  "npoints": len(self.data), "nerr": nerr, "dt[h]": dt,
                  "expectationType": self.options["expectationType"],
