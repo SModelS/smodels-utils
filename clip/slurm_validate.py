@@ -217,6 +217,94 @@ def hasModelOfType ( model_type : str, analyses : Union[None,str] = None,
                 return True
     return False
 
+def getTopologies ( analyses : Union[None,str] = None,
+                    databasepath : Union[None,str] = None ) -> list[str]:
+    """ compile the list of topologies that exist in the database for the
+        selected analyses.
+
+        The database is scanned on disk. Topologies are taken from the
+        `txnames` entry in globalInfo.txt, if present, and from the txname
+        files in the dataset folders. This avoids loading the full SModelS
+        database, which is expensive.
+
+        :param analyses: comma separated analyses as given to --analyses;
+                         None, "all" or "*" means all analyses in the database
+        :param databasepath: path to the database, as given to --databasepath.
+                             Relative paths are interpreted relative to the
+                             validation folder, just like in runValidation.py.
+        :returns: sorted list of unique topology names
+    """
+    import re, fnmatch
+    if databasepath is None:
+        databasepath = "../../smodels-database"
+    dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
+    if not os.path.isabs ( dbpath ):
+        dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
+    if not os.path.isdir ( dbpath ):
+        print ( f"[slurm_validate.py] cannot look for topologies in {dbpath}: assuming none" )
+        return []
+    wanted = None
+    if analyses not in [ None, "", "all", "*" ]:
+        wanted = [ a.strip() for a in analyses.split(",") if a.strip() ]
+    def isSelected ( aid, dirname ):
+        if wanted is None:
+            return True
+        for pattern in wanted:
+            if ( fnmatch.fnmatchcase ( aid, pattern ) or
+                 fnmatch.fnmatchcase ( dirname, pattern ) ):
+                return True
+        return False
+    topologies = set()
+    def addTopologiesFromGlobalInfo ( content : str ) -> None:
+        match = re.search ( r"^\s*txnames\s*:\s*(.+)$", content, re.MULTILINE )
+        if not match:
+            ## a few yields-only analyses only mention their txnames
+            ## in the comment line
+            match = re.search ( r"txnames\s*:\s*([^;\n]+)", content, re.IGNORECASE )
+        if not match:
+            return
+        names = match.group(1).split(";")[0].split("#")[0]
+        for name in re.split ( r"[,\s]+", names.strip() ):
+            if name:
+                topologies.add ( name )
+    def addTopologiesFromDataFiles ( analysisDir : str ) -> None:
+        for dirpath, dirnames, filenames in os.walk ( analysisDir ):
+            dirnames[:] = [ d for d in dirnames if d not in
+                            [ ".git", "orig", "old", "__pycache__" ] ]
+            if "dataInfo.txt" not in filenames:
+                continue
+            ## every txt file in a dataset folder contains the data for one
+            ## topology (txname); its name is given in the txName entry
+            for filename in filenames:
+                if not filename.endswith ( ".txt" ) or filename == "dataInfo.txt":
+                    continue
+                filepath = os.path.join ( dirpath, filename )
+                topology = None
+                with open ( filepath, "rt", errors="ignore" ) as f:
+                    for line in f:
+                        match = re.match ( r"\s*txName\s*:\s*(\S+)", line )
+                        if match:
+                            topology = match.group(1)
+                            break
+                if topology is None:   ## fall back to the file name
+                    topology = filename[:-len(".txt")]
+                topologies.add ( topology )
+    for dirpath, dirnames, filenames in os.walk ( dbpath ):
+        dirnames[:] = [ d for d in dirnames if d != ".git" ]
+        if "globalInfo.txt" not in filenames:
+            continue
+        with open ( os.path.join ( dirpath, "globalInfo.txt" ),
+                    "rt", errors="ignore" ) as f:
+            content = f.read()
+        match = re.search ( r"^\s*id\s*:\s*(\S+)", content, re.MULTILINE )
+        dirname = os.path.basename ( dirpath )
+        aid = match.group(1) if match else dirname
+        if not isSelected ( aid, dirname ):
+            continue
+        addTopologiesFromGlobalInfo ( content )
+        addTopologiesFromDataFiles ( dirpath )
+    return sorted ( topologies )
+
 def defaultTempname ( analysis_id : Union[None,str], txname : Union[None,str],
                       validationDir : Union[None,str] = None ) -> str:
     """ build the default tempname _V<analysis_id>_<txname>_<idx>
@@ -571,7 +659,7 @@ def main():
     argparser.add_argument ( '-g', '--generate_data', nargs='?',
             help='generateData [False,True,ondemand]. In combination with --repeat we switch to ondemand after the first [ondemand]',
             type=str, default="ondemand" )
-    argparser.add_argument ( '-T', '--topo', help='topology considered [None]',
+    argparser.add_argument ( '-T', '--topo', help='topology considered; if not given, all topologies found in the database for the selected analysis are validated one after the other [None]',
                         type=str, default=None )
     argparser.add_argument ( '-V', '--validate', help='run validation with ini file that resides in smodels-utils/validation/inifiles/ [default.ini]',
                         type=str, default = "default.ini" )
@@ -627,48 +715,71 @@ def main():
         cancelAllValidaters()
         return
     mkdir ( outputsdir )
-    if args.tempname is None:
-        ## choose the default once, so all repeated jobs share the same name
-        args.tempname = defaultTempname ( args.analyses, args.topo )
-    if args.keep:
-        ## when running with --keep, we might want to
-        ## remove smodels-utils/validation/<tempname> first.
-        valdir = f"{codedir}/smodels-utils/validation/{args.tempname}".replace("//","/")
-        parfile = f"{valdir}/results/parameter.ini"
-        parfile = parfile.replace("//","/")
-        valdirExists = os.path.exists ( parfile )
-        valdirExists = False
-        if valdirExists:
-            print ( f"[slurm_validate] asked for continuation but {parfile} exists" )
-            answ = input ( f"[slurm_validate] do you wish to remove the folder and continue? [y|N]" )
-            if answ.lower() == "y":
-                cmd = f"rm -rf {valdir}"
-                print ( f"[slurm_validate] cmd: {cmd}" )
-                o = subprocess.getoutput ( cmd )
-            else:
-                print ( f"[slurm_validate] stopping execution." )
-                sys.exit()
-        valdictFile = f"{codedir}/smodels-database/"
-        valdictFileExists = False
-        ## when running with --keep, we might want to remove the
-        ## remove smodels-database/**/T*py first
-        ## FIXME not yet implemented!
-        if valdictFileExists:
-            print ( f"[slurm_validate] asked for continuation but {valdictFile} exists"  )
-            sys.exit()
-    # print ( f"breaking after" )
-    # sys.exit()
     if args.repeat > 1:
         args.keep = True
+    ## if no topology was given, validate each topology that exists in the
+    ## database for the selected analyses, one after the other
+    if args.topo is None:
+        topologies = getTopologies ( args.analyses, args.databasepath )
+        if not topologies:
+            print ( f"[slurm_validate] no topologies found for {args.analyses}: falling back to all (*)" )
+            topologies = [ "*" ]
+        else:
+            print ( f"[slurm_validate] validating topologies: {', '.join ( topologies )}" )
+    else:
+        topologies = [ args.topo ]
+    requestedTempname = args.tempname
+    initialGenerateData = args.generate_data
     jobids = []
-    for i in range(args.repeat):
-        ## in continue mode the first job (the one that generates the data)
-        ## has already been run, so skip index 0 and use index 1 for all jobs
-        idx = 1 if args.continue_ else i
-        jobid = validate ( vars ( args ), idx )
-        args.generate_data = "ondemand"
-        if jobid != None:
-            jobids.append ( jobid )
+    for topology in topologies:
+        args.topo = topology
+        if requestedTempname is None:
+            ## choose the default per topology, so repeated jobs for the same
+            ## topology share the same name, but different topologies do not
+            ## overwrite each other's temporary files
+            args.tempname = defaultTempname ( args.analyses, topology )
+        elif len ( topologies ) > 1:
+            ## keep a user-supplied name unique for each topology
+            args.tempname = f"{requestedTempname}_{topology}"
+        else:
+            args.tempname = requestedTempname
+        args.generate_data = initialGenerateData
+        if args.keep:
+            ## when running with --keep, we might want to
+            ## remove smodels-utils/validation/<tempname> first.
+            valdir = f"{codedir}/smodels-utils/validation/{args.tempname}".replace("//","/")
+            parfile = f"{valdir}/results/parameter.ini"
+            parfile = parfile.replace("//","/")
+            valdirExists = os.path.exists ( parfile )
+            valdirExists = False
+            if valdirExists:
+                print ( f"[slurm_validate] asked for continuation but {parfile} exists" )
+                answ = input ( f"[slurm_validate] do you wish to remove the folder and continue? [y|N]" )
+                if answ.lower() == "y":
+                    cmd = f"rm -rf {valdir}"
+                    print ( f"[slurm_validate] cmd: {cmd}" )
+                    o = subprocess.getoutput ( cmd )
+                else:
+                    print ( f"[slurm_validate] stopping execution." )
+                    sys.exit()
+            valdictFile = f"{codedir}/smodels-database/"
+            valdictFileExists = False
+            ## when running with --keep, we might want to remove the
+            ## remove smodels-database/**/T*py first
+            ## FIXME not yet implemented!
+            if valdictFileExists:
+                print ( f"[slurm_validate] asked for continuation but {valdictFile} exists"  )
+                sys.exit()
+        # print ( f"breaking after" )
+        # sys.exit()
+        for i in range(args.repeat):
+            ## in continue mode the first job (the one that generates the data)
+            ## has already been run, so skip index 0 and use index 1 for all jobs
+            idx = 1 if args.continue_ else i
+            jobid = validate ( vars ( args ), idx )
+            args.generate_data = "ondemand"
+            if jobid != None:
+                jobids.append ( jobid )
     logCall( jobids )
 
 if __name__ == "__main__":

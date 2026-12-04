@@ -76,6 +76,22 @@ def countRegionsOfType ( regions : list, regionType : str = "SR" ) -> int:
             ctr += 1
     return ctr
 
+def intifyAxesTitle ( title : str ) -> str:
+    """ render integer-valued floats in an axes title as integers, e.g.
+    '2400.0_x_y' becomes '2400_x_y' """
+    parts = []
+    for part in title.split ( "_" ):
+        try:
+            value = float ( part )
+        except ValueError:
+            parts.append ( part )
+            continue
+        if value.is_integer():
+            parts.append ( str ( int ( value ) ) )
+        else:
+            parts.append ( part )
+    return "_".join ( parts )
+
 def yvalsAreWidths ( y_label : str , x_vals : list, y_vals : list ) -> tuple:
     """ if y-axes are widths, convert accordingly
     :returns tuple of new xvals and yvals
@@ -1480,6 +1496,7 @@ class PaperPlot:
             axes = axisV2ToV3(axes)
         fig_axes_title = getNiceAxes ( axes )
         fig_axes_title = fig_axes_title.replace("(","").replace(")","").replace(",","")
+        fig_axes_title = intifyAxesTitle ( fig_axes_title )
         outfiles = []
 
         txn = txname if txnameOff == "" else txnameOff
