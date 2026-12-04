@@ -44,8 +44,12 @@ class ExtendedPyPrinter(PyPrinter):
             resDict['r_expected_m1'] = self._round ( r_e_m1 )
         # add only for expected
         from smodels.statistics.basicStats import observed
-        r_obs_p1 = obj.getRValue ( evaluationType = observed, pmSigma = 1 )
-        r_obs_m1 = obj.getRValue ( evaluationType = observed, pmSigma = -1 )
+        try:
+            r_obs_p1 = obj.getRValue ( evaluationType = observed, nnSigma = 1 )
+            r_obs_m1 = obj.getRValue ( evaluationType = observed, nnSigma = -1 )
+        except Exception as e:
+            r_obs_p1 = obj.getRValue ( evaluationType = observed, pmSigma = 1 )
+            r_obs_m1 = obj.getRValue ( evaluationType = observed, pmSigma = -1 )
         if r_obs_p1 != None:
              resDict['r_nn_p1'] = self._round ( r_obs_p1 )
         if r_obs_m1 != None:
