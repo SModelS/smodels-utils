@@ -39,11 +39,11 @@ if ! declare -F conda >/dev/null 2>&1; then
 fi
 conda activate spey-roofit-lock
 export PYTHONPATH=$HOME/git/smodels:$HOME/git/smodels-utils/:$HOME/git/protomodels/
-export PATH=~/.conda/envs/spey-roofit-lock/bin/:$PATH
+export PATH=~/.conda/envs/spey-roofit-lock/bin/:/scratch-cbe/users/wolfgan.waltenberger/miniconda3/envs/spey-roofit-lock/bin/python:$PATH
 
 cd @@CODEDIR@@/smodels-utils/validation
-# @@PYTHON_EXE@@ ./runValidation.py -p @@INIFILE@@ @@KEEP@@
-~/.conda/envs/spey-roofit-lock/bin/python ./runValidation.py -p @@INIFILE@@ @@KEEP@@
+@@PYTHON_EXE@@ ./runValidation.py -p @@INIFILE@@ @@KEEP@@
+# ~/.conda/envs/spey-roofit-lock/bin/python ./runValidation.py -p @@INIFILE@@ @@KEEP@@
 # sleep 5
 # rm @@INIFILE@@
 # rm $SCRIPT

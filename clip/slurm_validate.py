@@ -349,7 +349,8 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     #
     #if "monkey_patch" in args and args["monkey_patch"]==True:
     #    monkey_patch = "--monkey_patch"
-    python_exe = f"{os.environ['HOME']}/.venvs/default/bin/python3"
+    # python_exe = f"{os.environ['HOME']}/.venvs/default/bin/python3"
+    python_exe = f"{os.environ['HOME']}/miniconda3/envs/spey-roofit-lock/bin/python"
     if not os.path.exists ( python_exe ):
         python_exe = "/usr/bin/env python3"
     if os.path.exists ( "/scratch-cbe" ):
