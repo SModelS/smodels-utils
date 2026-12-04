@@ -217,6 +217,29 @@ def hasModelOfType ( model_type : str, analyses : Union[None,str] = None,
                 return True
     return False
 
+def defaultTempname ( analysis_id : Union[None,str], txname : Union[None,str],
+                      validationDir : Union[None,str] = None ) -> str:
+    """ build the default tempname _V<analysis_id>_<txname>_<idx>
+
+    :param analysis_id: analysis id, e.g. CMS-SUS-18-004-wbplus-agg
+    :param txname: topology name, e.g. T1
+    :param validationDir: folder to inspect for existing names
+    :returns: first name whose folder does not exist yet
+    """
+    def label ( value : Union[None,str] ) -> str:
+        if value in [ None, "", "all", "*" ]:
+            return "all"
+        return value
+    if validationDir is None:
+        validationDir = f"{codedir}/smodels-utils/validation"
+    analysis_id = label ( analysis_id )
+    txname = label ( txname )
+    idx = 0
+    while os.path.exists ( os.path.join ( validationDir,
+                                        f"_V{analysis_id}_{txname}_{idx}" ) ):
+        idx += 1
+    return f"_V{analysis_id}_{txname}_{idx}"
+
 def validate ( args : Dict, idx ) -> Union[None,int]:
     """ run validation with ini file 
     :param inifile: ini file, should reside in smodels-utils/validation/
@@ -226,7 +249,8 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     :param analyses: string that replaces @@ANALYSES@@ in inifile
     :param topo: string that replaces @@TOPOS@@ in inifile
     :param keep: keep temporary files
-    :param tempname: if not None, use this for the temp files names
+    :param tempname: if not None, use this for the temp files names;
+                     otherwise use _V<analysis_id>_<txname>_<idx>
     :param validationfolder: string that replaces @@VALIDATIONFOLDER@@ in inifile
     :param databasepath: string that replaces @@DATABASEPATH@@ in inifile
     :param spey: use spey, replace @@SPEY@@ in inifile
@@ -259,6 +283,8 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         topo = "*"
     if analyses == None:
         analyses = "all"
+    if tempname is None:
+        tempname = defaultTempname ( analyses, topo )
     print ( f"[slurm_validate.py]{YELLOW} run validation with {inifile}{RESET}" )
     Dir = f"{codedir}/smodels-utils/clip/temp/"
     if not os.path.exists ( Dir ):
@@ -269,18 +295,13 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     ## the first job might be a little different
     ## (eg generateData = True instead of ondemand)
     binaryIdx = 0 if idx == 0 else 1
-    if tempname is None:
-        newini = tempfile.mktemp(prefix="_V",suffix=".ini",dir=Dir )
-    else:
-        newini = f"{Dir}/{tempname}_{binaryIdx}.ini"
-        #if spey:
-        #    newini = newini.replace(".ini", ".spey.ini" )
+    newini = f"{Dir}/{tempname}_{binaryIdx}.ini"
+    #if spey:
+    #    newini = newini.replace(".ini", ".spey.ini" )
     # tempdir = os.path.basename ( newini ).replace(".ini","") # .replace("_V","tmp")
     if validationfolder is None:
         validationfolder = "validation"
-    tempdir = None
-    if tempname != None:
-        tempdir = os.path.basename ( tempname )
+    tempdir = os.path.basename ( tempname )
     # if possible name the tempdir the same as the temp script and the temp ini file
     skeep = ""
     needTempDir = False ## if we operate in "continue" mode, we need:
@@ -556,7 +577,7 @@ def main():
                         type=str, default = "default.ini" )
     argparser.add_argument ( '--template_file', help='template shell script for the slurm job; absolute path, or name in smodels-utils/clip [validate_template.sh]',
                         type=str, default = "validate_template.sh" )
-    argparser.add_argument ( '--tempname', help='name of temp files to use, without extension, e.g. _Vx9fmn28x. Files and folders will be named accordingly. None for random temp name. Use this for multi-cpu mode [None]',
+    argparser.add_argument ( '--tempname', help='name of temp files to use, without extension, e.g. _Vx9fmn28x. Files and folders will be named accordingly. None for _V<analysis_id>_<txname>_<idx>, with the first idx whose folder does not yet exist. Use this for multi-cpu mode [None]',
                         type=str, default = None )
     argparser.add_argument ( '--validationfolder', help='the name of the validation folder [validation]',
                         type=str, default = None )
@@ -606,6 +627,9 @@ def main():
         cancelAllValidaters()
         return
     mkdir ( outputsdir )
+    if args.tempname is None:
+        ## choose the default once, so all repeated jobs share the same name
+        args.tempname = defaultTempname ( args.analyses, args.topo )
     if args.keep:
         ## when running with --keep, we might want to
         ## remove smodels-utils/validation/<tempname> first.
