@@ -193,7 +193,7 @@ def getYear ( anaId : str ) -> int:
     if anaId.startswith ( "CMS-EXO-16-057" ): # an exceptional case
         return 8
     year = anaId.replace("ATLAS-","").replace("CMS-","").replace("SUSY-","")
-    year = year.replace("EXOT-","")
+    year = year.replace("EXOT-","").replace("HMBS-","")
     year = year.replace("EXO-","").replace("SUS-","").replace("PAS-","")
     year = year.replace("TOP-","").replace("NPS-","")
     year = year.replace("CONF-","").replace("CERN-EP-","")
