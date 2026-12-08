@@ -193,13 +193,19 @@ def getYear ( anaId : str ) -> int:
     if anaId.startswith ( "CMS-EXO-16-057" ): # an exceptional case
         return 8
     year = anaId.replace("ATLAS-","").replace("CMS-","").replace("SUSY-","")
-    year = year.replace("EXOT-","")
+    year = year.replace("EXOT-","").replace("HMBS-","")
     year = year.replace("EXO-","").replace("SUS-","").replace("PAS-","")
+    year = year.replace("TOP-","").replace("NPS-","")
     year = year.replace("CONF-","").replace("CERN-EP-","")
     year = year.replace("CERN-PH-EP-","")
     p1 = year.find("-")
     year = year[:p1]
-    return int(year)
+    try:
+        year = int ( year )
+    except ValueError as e:
+        print ( f"[various] getYear from {anaId} failed: {e}" )
+        sys.exit(0)
+    return year
 
 def getSqrts ( anaId : str ) -> Union[int,float]:
     """ given analysis id <anaId>, determine sqrts
