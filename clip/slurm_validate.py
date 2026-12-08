@@ -539,7 +539,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     elif roofit:
         ram = int ( 4.5 + 1.5 * nprocesses )
     else:
-        ram = int ( 2.5 + .6 * nprocesses )
+        ram = int ( 3.0 + .7 * nprocesses )
     if containerize: ## the container itself needs some RAM
         ram += 4
     # print ( f"[slurm_validate.py] HS3 model: {hasHS3}, RooFit model: {roofit}, requesting {ram}G of RAM" )
