@@ -639,12 +639,12 @@ def draw ( options : dict ) -> None:
     # plt.text ( .97, .0222, "combination of 9 signal regions",
     #            transform = fig.transFigure, fontsize=10,
     #            horizontalalignment="right" )
-    rmean,rstd,npoints =  numpy.nanmean(col), numpy.nanstd(col),len(col)-sum(numpy.isnan(col))
-    label = f"$\\bar{{f}}={rmean:.2f}\\pm{rstd:.2f}$"
-    n_digits = min ( 3, int ( - numpy.log10 ( rstd )) + 1 )
+    fbar,ferr,npoints =  numpy.nanmean(col), numpy.nanstd(col),len(col)-sum(numpy.isnan(col))
+    label = f"$\\bar{{f}}={fbar:.2f}\\pm{ferr:.2f}$"
+    n_digits = min ( 3, int ( - numpy.log10 ( ferr )) + 1 )
     x_pos = .97
     if n_digits > 3:
-        label = f"$\\bar{{f}}={rmean:.{n_digits}f}\\pm{rstd:.{n_digits}f}$"
+        label = f"$\\bar{{f}}={fbar:.{n_digits}f}\\pm{ferr:.{n_digits}f}$"
     plt.text ( x_pos, .025, label, transform=fig.transFigure, c="grey",
                fontsize=12, ha="right" )
     if options["comment"] not in [ None, "", "None" ]:
@@ -678,8 +678,8 @@ def draw ( options : dict ) -> None:
       subprocess.getoutput ( cmd )
     if options["meta"]:
         with open ( "ratios.txt", "at") as f:
-            f.write ( f"{figname} {rmean:.2f} +/- {rstd:.2f}\n" )
-    printPlotRatio ( f"ratio={rmean:.5f} +/- {rstd:.5f} (with {npoints} points)" )
+            f.write ( f"{figname} {fbar:.2f} +/- {ferr:.2f}\n" )
+    printPlotRatio ( f"ratio={fbar:.5f} +/- {ferr:.5f} (with {npoints} points)" )
     plt.clf()
 
 def writeMDPage( copy : bool ) -> None:

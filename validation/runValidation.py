@@ -434,7 +434,7 @@ def _ratioPlotCommand ( sdbpath : str, ana1 : str, valfile1 : str,
         ana2 : str, valfile2 : str, options : dict,
         extra : str = "" ) -> str:
     """ assemble a plotRatio.py command line from its components """
-    cmd = f"./plotRatio.py -d {sdbpath} -a1 {ana1} -v1 {valfile1} -a2 {ana2} -v2 {valfile2}{extra}"
+    cmd = f"./plotRatio.py -m -d {sdbpath} -a1 {ana1} -v1 {valfile1} -a2 {ana2} -v2 {valfile2}{extra}"
     if "folder1" in options and options["folder1"] != "validation":
         cmd += f" -f1 {options['folder1']}"
     if "folder2" in options and options["folder2"] != "validation":
@@ -514,6 +514,7 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     options["analysis2"]=ana2
     options["valfile1"]=valfile1
     options["valfile2"]=valfile2
+    options["meta"]=True
     options["drawredlines"]=False ## draw these red exclusion lines for anaid2
     print ( f"[runValidation] {cmd}" )
     plotRatio.draw ( options )
