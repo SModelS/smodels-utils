@@ -27,6 +27,19 @@ except ImportError as e:
     from smodels.base.smodels_types import PathType
 
 class ExtendedPyPrinter(PyPrinter):
+    def get_obs_pm1 ( self, obj ) -> tuple[float,float]:
+        """ get the pm1 sigma band, for all smodels version """
+        from smodels.statistics.basicStats import observed
+        from smodels.installation import version
+        smodels_version = version ( True )
+        if smodels_version[1]==3:
+            r_obs_p1 = obj.getRValue ( evaluationType = observed, nnSigma = 1 )
+            r_obs_m1 = obj.getRValue ( evaluationType = observed, nnSigma = -1 )
+        else:
+            r_obs_p1 = obj.getRValue ( evaluationType = observed, pmSigma = 1 )
+            r_obs_m1 = obj.getRValue ( evaluationType = observed, pmSigma = -1 )
+        return self._round ( r_obs_p1 ), self._round ( r_obs_m1 )
+
     def addErrorsForRValues ( self, obj, resDict : dict ):
         """ for obj add the errors on the r values to resDict,
         monkey patch to also report the observed
@@ -43,17 +56,11 @@ class ExtendedPyPrinter(PyPrinter):
         if r_e_m1 != None:
             resDict['r_expected_m1'] = self._round ( r_e_m1 )
         # add only for expected
-        from smodels.statistics.basicStats import observed
-        try:
-            r_obs_p1 = obj.getRValue ( evaluationType = observed, nnSigma = 1 )
-            r_obs_m1 = obj.getRValue ( evaluationType = observed, nnSigma = -1 )
-        except Exception as e:
-            r_obs_p1 = obj.getRValue ( evaluationType = observed, pmSigma = 1 )
-            r_obs_m1 = obj.getRValue ( evaluationType = observed, pmSigma = -1 )
+        r_obs_p1, r_obs_m1 = self.get_obs_pm1 ( obj )
         if r_obs_p1 != None:
-             resDict['r_nn_p1'] = self._round ( r_obs_p1 )
+             resDict['r_nn_p1'] = r_obs_p1
         if r_obs_m1 != None:
-             resDict['r_nn_m1'] = self._round ( r_obs_m1 )
+             resDict['r_nn_m1'] = r_obs_m1
         eULpre = obj.getUpperLimit ( evaluationType = apriori ).asNumber(fb)
         eULpost = obj.getUpperLimit ( evaluationType = aposteriori ).asNumber(fb)
         resDict['eULpre']=eULpre
