@@ -85,6 +85,30 @@ def addDefaults ( options : dict ) -> dict:
     defaults.update(options)
     return defaults
 
+def updateRatiosFile ( figname : str, fbar : float, ferr : float,
+        ratiosFile : str = "ratios.txt" ) -> None:
+    """ Update ratios.txt with a (figname, fbar, ferr) entry.
+
+    If an entry for figname already exists, it is overwritten.
+    Entries are kept sorted lexicographically by figname.
+    """
+    entries = {}
+    if os.path.exists ( ratiosFile ):
+        with open ( ratiosFile, "rt" ) as f:
+            for line in f:
+                line = line.rstrip ( "\n" )
+                if not line.strip():
+                    continue
+                # format: <figname> <fbar> +/- <ferr>
+                parts = line.rsplit ( None, 3 )
+                name = parts[0] if len ( parts ) == 4 else line.split() [0]
+                entries[name] = line
+    entries[figname] = f"{figname} {fbar:.2f} +/- {ferr:.2f}"
+    with open ( ratiosFile, "wt" ) as f:
+        for name in sorted ( entries.keys() ):
+            f.write ( entries[name] + "\n" )
+
+
 def hasAxisInfo ( content : dict ) -> Union[bool,list,dict,None]:
     """ the content of a validation dict file has info about
         the axes? """
@@ -677,8 +701,7 @@ def draw ( options : dict ) -> None:
       printPlotRatio ( f"{cmd}" )
       subprocess.getoutput ( cmd )
     if options["meta"]:
-        with open ( "ratios.txt", "at") as f:
-            f.write ( f"{figname} {fbar:.2f} +/- {ferr:.2f}\n" )
+        updateRatiosFile ( figname, fbar, ferr )
     printPlotRatio ( f"ratio={fbar:.5f} +/- {ferr:.5f} (with {npoints} points)" )
     plt.clf()
 
@@ -790,7 +813,9 @@ def main() -> None:
     argparser.add_argument ( "-s", "--show", action="store_true",
             help="show plot in terminal" )
     argparser.add_argument ( "-m", "--meta", action="store_true",
-            help="produce the meta files, ratios.txt and ratioplots.md" )
+            help="produce the meta file ratios.txt" )
+    argparser.add_argument ( "--mdpage", action="store_true",
+            help="produce the markdown page ratioplots.md" )
     argparser.add_argument ( "-p", "--push", action="store_true",
             help="commit and push to smodels.github.io, as it appears in https://smodels.github.io/plots/" )
     args = argparser.parse_args()
@@ -814,7 +839,7 @@ def main() -> None:
         args.valfile2 = valfile2
         draw ( vars(args) )
 
-    if args.meta:
+    if args.mdpage:
         writeMDPage( args.copy )
 
     cmd = "cd ~/git/smodels.github.io/; git commit -am 'automated commit'; git push"
