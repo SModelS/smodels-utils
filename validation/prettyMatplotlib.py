@@ -392,7 +392,9 @@ def createSModelSExclusionJson( all_lines : dict, validationPlot ):
             plots.update(plot_dict)
         except Exception as e:
             print ( f"[prettyMatplotlib] cannot read {vDir}/{file_js}: {e}" )
-            sys.exit()
+            print ( f"[prettyMatplotlib] will delete!" )
+            os.unlink ( f"{vDir}/{file_js}")
+            # sys.exit()
 
     plots["schema_version"]="2.0"
 
