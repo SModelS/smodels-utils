@@ -326,7 +326,9 @@ def defaultTempname ( analysis_id : Union[None,str], txname : Union[None,str],
     while os.path.exists ( os.path.join ( validationDir,
                                         f"_V{analysis_id}_{txname}_{idx}" ) ):
         idx += 1
-    return f"_V{analysis_id}_{txname}_{idx}"
+    # return f"_V{analysis_id}_{txname}_{idx}"
+    ## maybe the index wasnt a good idea?
+    return f"_V{analysis_id}_{txname}"
 
 def validate ( args : Dict, idx ) -> Union[None,int]:
     """ run validation with ini file 
