@@ -60,13 +60,15 @@ def _getSHA1 ( filename : os.PathLike ) -> str:
 
 eosdir = "/eos/project/s/smodels/www/database/"
 
-def createInfoFile ( infofile : str, pclfilename : str ):
+def createInfoFile ( infofile : str, pclfilename : str,
+       n_analyses : int ):
     """ create the file with the python dictionary that contains all
     meta info about the pickle file, e.g.:
     {
         "lastchanged": 1746624990.8478498,
         "mtime": "Wed May  7 15:36:30 2025",
         "size": 90289590,
+        "n_analyses": 190,
         "url": "https://smodels.web.cern.ch/smodels/database/unittest310.pcl",
         "sha1": "5b7d238b401aab442e7944c6afdbb31e9b4c444c"
     }
@@ -83,6 +85,7 @@ def createInfoFile ( infofile : str, pclfilename : str ):
     baseurl = "https://smodels.web.cern.ch/smodels/database"
     Dict = { "lastchanged": lastchanged, "mtime": mtime,
              "size": os.stat(pclfilename).st_size,
+             "n_analyses": n_analyses,
              "url": f"{baseurl}/{pclfilename}", "sha1": sha }
     from ptools.helpers import py_dumps
     ds = py_dumps ( Dict, double_quotes = True )
@@ -341,7 +344,7 @@ def main():
     sze = sizeof_fmt ( os.stat(pclfilename).st_size )
     sha1sum = _getSHA1 ( pclfilename )
     pprint ( f"database size {sze} sha1sum {sha1sum}" )
-    createInfoFile ( infofile, pclfilename ) # , meta.mtime )
+    createInfoFile ( infofile, pclfilename, len(d.getExpResults()) )
     if has_nonValidated:
         nvlist = ",".join(which)
         if args.ignore:
