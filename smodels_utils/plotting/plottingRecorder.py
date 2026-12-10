@@ -77,10 +77,6 @@ class FunctionWrapper:
             line = "ax=plt.gca()\n"
         if "plt.subplots()" in line:
             line = "fig,ax=plt.subplots()\n"
-        if "olorbar" in line:
-            print ( f"@@ {line}" )
-            print ( f"@@ args {args} kwargs {kwargs}" )
-            line = "\n" 
         f.write ( line )
         ret = self.callable(*args, **kwargs)
         self.parent.callable_results.append(ret)
@@ -96,9 +92,17 @@ class Interceptor:
         self.obj = obj
         self.prefix = prefix
 
-    def colorbar ( self, obj, **kwargs ):
-        ## dunno, this isnt working
-        pass
+    def colorbar ( self, obj = None, **kwargs ):
+        """ draw a colorbar, also when recording the plot.
+
+        A mappable (e.g. the return value of pcolormesh) passed in here has
+        been wrapped in an Interceptor and has no variable name in the
+        recorded script.  Unwrap it for the live plot, but do not record it:
+        on replay pyplot will use the current mappable instead.
+        """
+        if isinstance ( obj, Interceptor ):
+            obj = obj.obj
+        return FunctionWrapper ( self, self.obj.colorbar, "plt" ) ( **kwargs )
 
     def __getattr__(self, attr):
         # print("@@ Getting {0}.{1}".format(type(self.obj).__name__, attr))
