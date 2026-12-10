@@ -1205,7 +1205,7 @@ if __name__ == "__main__":
                 replace("'","").replace('"',"").lower().strip()
 
     if options["style"].count("; ")>1 or options["style"].count(" ;")>1:
-        logger.warning ( "found more than one semicolon with space in style field ''{o}''. Please check if you didnt add one space too many!" )
+        logger.warning ( f"found more than one semicolon with space in style field ''{options['style']}''. Please check if you didnt add one space too many!" )
     ## Set to True to run SModelS on the slha files. If False, use the already
     ## existing *.py files in the validation folder. If None or
     ## 'ondemand', produce data only if none are found
@@ -1215,7 +1215,7 @@ if __name__ == "__main__":
         moreNLLs = options["moreNLLs"]
     if moreNLLs:
         import extendedPythonPrinter
-    from validation import plottingFuncs, validationObjs, graphsValidationObjs
+    from validation import validationObjs, graphsValidationObjs
 
     options["generateData"] = doGenerate ( parser )
 
