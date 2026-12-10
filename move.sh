@@ -1,6 +1,6 @@
 #!/bin/sh
 
-TAG="3.2.2"
+TAG="3.3.0"
 
 git tag -d $TAG
 git push origin :$TAG
