@@ -228,24 +228,20 @@ There is also a [ListOfAnalyses%s](https://smodels.github.io/docs/ListOfAnalyses
         if self.hasResultsColumn:
             results = self.database.getExpResults ( txnames = txnames,
                     keepEmptyDatasets = False )
-            if len(results)>9:
-                entries.append ( f"[many ({len(results)})](ListOfAnalyses{self.ver}WithSuperseded)" )
-            else:
-                l = []
-                hi = [] ## remove dupes
-                for res in results:
-                    ID = removeAnaIdSuffices ( res.globalInfo.id )
-                    if ID in hi:
-                        continue
-                    hi.append ( ID )
-                    supers = ""
-                    if hasattr ( res.globalInfo, "supersededBy" ):
-                        supers="WithSuperseded"
-                    # lets got
-                    l.append ( f"[{ID}]({res.globalInfo.url})" )
-                    # before we had a link to the entry at ListOfAnalyses
-                    # l.append ( "[%s](ListOfAnalyses%s%s#%s)" % ( ID, self.ver, supers, ID ) )
-                entries.append ( "<BR>".join ( l ) ) ## "Appears in" column
+            lines, hi = [], [] ## remove dupes
+            for res in results:
+                ID = removeAnaIdSuffices ( res.globalInfo.id )
+                if ID in hi:
+                    continue
+                hi.append ( ID )
+                supers = ""
+                if hasattr ( res.globalInfo, "supersededBy" ):
+                    supers="WithSuperseded"
+                lines.append ( f"[{ID}]({res.globalInfo.url})" )
+                entry = "<BR>".join ( lines ) ## "Appears in" column
+            if len(hi)>9:
+                entry = f"[many ({len(hi)})](ListOfAnalyses{self.ver}WithSuperseded)"
+            entries.append ( entry )
         return entries
 
     def writeOneTopology ( self, nr : int, txnames : set[str], constraint : str,
