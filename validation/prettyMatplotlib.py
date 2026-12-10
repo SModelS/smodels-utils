@@ -813,7 +813,7 @@ def createPrettyPlot( validationPlot,silentMode : bool , options : dict,
     # pprint ( xs, ys, T ) # , xrange=(500,1000), yrange=(800,900) )
     # shading is one of: 'gouraud', 'nearest', 'flat', 'auto'
     im = plt.pcolormesh ( xs, ys, T, cmap = cm, vmax=3., vmin = 0.,
-                          shading="nearest" )
+                          shading="gouraud" )
     plt.title ( title )
     # plt.text ( .28, .85, title, transform = fig.transFigure )
     plt.xlabel ( xlabel )
