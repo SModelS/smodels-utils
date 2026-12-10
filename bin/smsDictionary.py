@@ -226,7 +226,8 @@ There is also a [ListOfAnalyses%s](https://smodels.github.io/docs/ListOfAnalyses
         entries.append ( images ) # "Graph" column
 
         if self.hasResultsColumn:
-            results = self.database.getExpResults ( txnames = txnames )
+            results = self.database.getExpResults ( txnames = txnames,
+                    keepEmptyDatasets = False )
             if len(results)>9:
                 entries.append ( f"[many ({len(results)})](ListOfAnalyses{self.ver}WithSuperseded)" )
             else:
