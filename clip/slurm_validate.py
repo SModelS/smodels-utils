@@ -539,7 +539,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     if hasHS3:
         ram = int ( 12.0 + 4 * nprocesses )
     elif roofit:
-        ram = int ( 4.5 + 1.5 * nprocesses )
+        ram = int ( 5.5 + 1.7 * nprocesses )
     else:
         ram = int ( 3.0 + .7 * nprocesses )
     if containerize: ## the container itself needs some RAM
