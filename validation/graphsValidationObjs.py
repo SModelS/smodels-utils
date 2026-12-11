@@ -8,31 +8,17 @@
 
 """
 
-import logging,os,sys,time,math,numpy,copy
+import logging,os
 #logger = logging.getLogger(__name__)
 from smodels.base.smodelsLogging import logger
-from smodels.base.physicsUnits import GeV
 from smodels_utils.helper.various import round_to_n
-from typing import Union, Dict, List, Optional
-import numpy as np
-try:
-    from smodels.theory.auxiliaryFunctions import unscaleWidth, \
-         rescaleWidth, addUnit
-except:
-    from backwardCompatibility import addUnit, rescaleWidth
+from typing import Union, Dict, Optional
 
-from validationHelpers import equal_dicts
-
-from plottingFuncs import getExclusionCurvesFor
-import shutil,copy
 from smodels_utils.dataPreparation.graphMassPlaneObjects import GraphMassPlane as MassPlane
-from smodels.experiment.exceptions import SModelSExperimentError as SModelSError
 from smodels.experiment.databaseObj import Database
 from validationObjsBase import ValidationObjsBase
 from sympy import var
 import pyslha
-import string
-import glob
 
 logger.setLevel(level=logging.ERROR)
 
@@ -65,7 +51,7 @@ class ValidationPlot( ValidationObjsBase ):
         :param keep: keep temporary directories
         """
         super ( ValidationPlot, self ).__init__ ( )
-        self.super_init ( ExptRes, TxNameStr, Axes, db, slhadir, 
+        self.super_init ( ExptRes, TxNameStr, Axes, db, slhadir,
                 databasePath, options, kfactor, namedTarball, keep, combine )
         self.massPlane = MassPlane.fromString(self.txName,self.axes)
         self.niceAxes = self.getNiceAxes(Axes.strip())
@@ -181,7 +167,7 @@ class ValidationPlot( ValidationObjsBase ):
             return None
         return None
 
-    def getXYFromSLHAFileName ( self, slhafile : str, 
+    def getXYFromSLHAFileName ( self, slhafile : str,
                                 asDict : bool = True ) -> Dict:
         """ get the axes dictionary from the slha filename alone.
         meant for points that did not produce any smodels output.

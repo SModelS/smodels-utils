@@ -66,13 +66,102 @@ def axisHash ( axes_ : Union[dict,list] ) -> int:
         ret += 10**(4*ctr)*int(a)
     return ret
 
+def _contourSegments ( cs ) -> list:
+    """ extract the contour segments from a matplotlib contour object,
+    as a list of segments, where each segment is a list of
+    { "x": x, "y": y } points. Handles both old and new matplotlib APIs.
+    """
+    if hasattr ( cs, "get_paths" ):  # matplotlib >= 3.5
+        paths = cs.get_paths()
+    elif hasattr ( cs, "collections" ) and len ( cs.collections ) > 0:
+        paths = cs.collections[0].get_paths()
+    elif hasattr ( cs, "_paths" ):
+        paths = cs._paths
+    else:
+        return []
+    segments = []
+    for path in paths:
+        vertices = path.vertices
+        if len ( vertices ) == 0:
+            continue
+        codes = path.codes
+        if codes is None:  # no codes means all points are connected
+            codes = [ 1 ] + [ 2 ] * ( len ( vertices ) - 1 )
+        segment = []
+        for x, y, code in zip ( vertices[:,0], vertices[:,1], codes ):
+            if code == 1:  # MOVETO: start of a new segment
+                if len ( segment ) >= 2:
+                    segments.append ( segment )
+                segment = []
+            segment.append ( { "x": round ( float ( x ), 5 ),
+                               "y": round ( float ( y ), 5 ) } )
+        if len ( segment ) >= 2:
+            segments.append ( segment )
+    return segments
+
 def getSModelSExclusionFromContent ( content : dict ) -> list:
-    """ this method should construct a contur line from one of the dictionary files,
-    by constructing a contour plot from 'content' """
-    # print ( "content", content )
-    # line = [ { "x": [ 300, 500], "y": [ 50, 100 ] } ]
-    line = []
-    return line
+    """ construct the SModelS exclusion contour line(s) from a validation
+    dictionary file's content, by interpolating the r = signal/UL values of
+    the validation data points and extracting the r = 1 contour.
+
+    :param content: validation file content, as returned by
+    getValidationFileContent
+    :returns: list of exclusion lines, each a dict of "x" and "y" values.
+    An empty list, if no contour can be constructed.
+    """
+    if not isinstance ( content, dict ):
+        return []
+    data = content.get ( "data", [] ) or []
+    points, values = [], []
+    for d in data:
+        if not isinstance ( d, dict ):
+            continue
+        axes = d.get ( "axes" )
+        ## the axes are stored either as a dict { "x": x, "y": y },
+        ## or as a list [ x, y ]
+        if isinstance ( axes, dict ):
+            if "x" not in axes or "y" not in axes:
+                continue
+            x, y = axes["x"], axes["y"]
+        elif isinstance ( axes, ( list, tuple ) ) and len ( axes ) >= 2:
+            x, y = axes[0], axes[1]
+        else:
+            continue
+        signal, ul = d.get ( "signal" ), d.get ( "UL" )
+        if signal is None or ul in [ None, 0 ]:
+            continue
+        try:
+            points.append ( [ float ( x ), float ( y ) ] )
+            values.append ( float ( signal ) / float ( ul ) )
+        except ( TypeError, ValueError ):
+            continue
+    if len ( points ) < 3: # too few points to construct a contour
+        return []
+    xs = sorted ( set ( p[0] for p in points ) )
+    ys = sorted ( set ( p[1] for p in points ) )
+    if len ( xs ) < 2 or len ( ys ) < 2: # 1d data has no contour
+        return []
+    grid_x, grid_y = numpy.meshgrid ( xs, ys )
+    with warnings.catch_warnings():
+        warnings.simplefilter ( "ignore" )
+        Z = griddata ( points, values, ( grid_x, grid_y ), method = "linear" )
+    if Z is None or not numpy.any ( Z > 1. ) or not numpy.any ( Z < 1. ):
+        return []
+    ## contour on a scratch figure, so the current plot is not touched
+    fig = plt.figure()
+    try:
+        ax = fig.add_subplot ( 111 )
+        cs = ax.contour ( xs, ys, Z, levels = [ 1. ] )
+        segments = _contourSegments ( cs )
+    finally:
+        plt.close ( fig )
+    ret = []
+    for segment in segments:
+        if len ( segment ) < 2:
+            continue
+        ret.append ( { "x": [ p["x"] for p in segment ],
+                       "y": [ p["y"] for p in segment ] } )
+    return ret
 
 def addDefaults ( options : dict ) -> dict:
     defaults = { "xmin": None, "xmax": None, "xlabel": None, "ylabel": None,

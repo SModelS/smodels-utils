@@ -37,6 +37,15 @@ def filterSLHAStuff() -> None:
 
 filterSLHAStuff()
 
+# these are needed at module level, so that this module can also be
+# imported (e.g. "from runValidation import validatePlot"), and not
+# only run as a script. When run as a script, the imports in the
+# __main__ block below are then simply no-ops.
+from smodels.base.smodelsLogging import logger
+from smodels.base.physicsUnits import TeV
+from validationHelpers import getAxisType, compareTwoAxes, axisV2ToV3
+from smodels_utils.helper.terminalcolors import *
+
 try:
     from ConfigParser import SafeConfigParser, NoOptionError
 except ImportError:
@@ -380,6 +389,8 @@ def addRange ( axisName : str, opts : dict, xrange, axis : str ) -> dict:
     :param axis: the axis expression the range should be applied to
     :return: the updated options dictionary
     """
+    # the symbols needed by eval() when parsing the axis expressions
+    x, y, z, w = var ( "x y z w" )
     ax = eval ( axis )
     if isinstance ( xrange, list ):
         hasFound = False

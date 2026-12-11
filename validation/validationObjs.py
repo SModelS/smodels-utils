@@ -9,25 +9,11 @@
 """
 
 import logging
-import os,sys,time,copy,shutil
+import os,sys,copy
 from smodels.base.smodelsLogging import logger
-from smodels.base.physicsUnits import GeV
-try:
-    from smodels.theory.auxiliaryFunctions import unscaleWidth, \
-         rescaleWidth, addUnit
-except:
-    from backwardCompatibility import addUnit, rescaleWidth
-
-from validationHelpers import equal_dicts
 from smodels_utils.dataPreparation.massPlaneObjects import MassPlane
-from smodels.experiment.exceptions import SModelSExperimentError as SModelSError
 from smodels.experiment.databaseObj import Database
-from sympy import var
-import numpy as np
 import pyslha
-import string
-import glob
-from typing import List, Optional
 from validationObjsBase import ValidationObjsBase
 
 logger.setLevel(level=logging.ERROR)
@@ -62,7 +48,7 @@ class ValidationPlot( ValidationObjsBase ):
         :param keep: keep temporary directories
         """
         super ( ValidationPlot, self ).__init__ ( )
-        self.super_init ( ExptRes, TxNameStr, Axes, db, slhadir, 
+        self.super_init ( ExptRes, TxNameStr, Axes, db, slhadir,
                 databasePath, options, kfactor, namedTarball, keep, combine )
         self.massPlane = MassPlane.fromString(self.txName,self.axes)
         self.niceAxes = self.getNiceAxes(Axes.strip())
@@ -125,7 +111,6 @@ class ValidationPlot( ValidationObjsBase ):
         :param asDict: if True, return { "x": x, "y": y } dict, else list
         """
         masses = self.getMassesFromSLHAFileName ( filename )
-        widths = self.getWidthsFromSLHAFileName ( filename )
         if ".5" in self.axes:
             if len(masses[0])>2 and abs(masses[0][0]+masses[0][2]-2*masses[0][1])<1.1:
                 masses[0][1] = (masses[0][0]+masses[0][2])/2. ## fix rounding in file name

@@ -9,16 +9,18 @@
 
 """
 
-from typing import Union, List, Dict, Optional, Text, Callable
+from typing import Union, List, Dict, Optional
 try:
     from smodels.statistics import nnInterface
-except ImportError as e:
-    print ( f"[validationObjsBase] no nnInterface found -- are you on an old SModelS version?" )
-from smodels.statistics.basicStats import NllEvalType, observed, aposteriori
-from smodels.statistics.basicStats import CLsfromNLL
+except ImportError:
+    print ( "[validationObjsBase] no nnInterface found -- are you on an old SModelS version?" )
 
 #import logging
 import numpy as np
+try:
+    from smodels.theory.auxiliaryFunctions import rescaleWidth
+except ImportError:
+    from backwardCompatibility import rescaleWidth
 import os, time, sys, copy, tarfile, tempfile, random, glob, shutil
 from validationHelpers import getDefaultModel, showPlot, \
          streamlineValidationData, equal_dicts
@@ -58,7 +60,7 @@ class ProgressBarHandler:
                 if type(d)==dict:
                   pid = d["pid"]
                 return pid
-        except ValueError as e:
+        except ValueError:
             pass
         return None
 
@@ -96,7 +98,7 @@ class ProgressBarHandler:
         if os.path.exists ( self.pidfile ):
             try:
                 os.unlink ( self.pidfile )
-            except Exception as e:
+            except Exception:
                 pass
 
     def killProgressBar ( self ) -> None:
@@ -211,12 +213,12 @@ class ValidationObjsBase():
             if os.path.exists ( self.runningDictFile ):
                 try:
                     os.unlink ( self.runningDictFile )
-                except FileNotFoundError as e:
+                except FileNotFoundError:
                     pass
             if os.path.exists ( self.runningDictLockFile ):
                 try:
                     os.unlink ( self.runningDictLockFile )
-                except FileNotFoundError as e:
+                except FileNotFoundError:
                     pass
         self.t0 = time.time()
         self.options = options
@@ -560,7 +562,6 @@ class ValidationObjsBase():
                 with open ( commentfile, "wt" ) as f:
                     d = { "npoints": countm }
                     f.write ( f"{str(d)}\n" )
-                    f.close()
                 return tempdir
             except Exception as e:
                 logger.error(f"Could not extract SLHA files from {self.slhaDir}: {e}")
@@ -635,14 +636,14 @@ class ValidationObjsBase():
             if self.options["pdfPlots"]:
                cmd = f"convert {filename} {newfilename}"
                import subprocess
-               o = subprocess.getoutput ( cmd )
+               subprocess.getoutput ( cmd )
         else:
             self.savefig(filename)
             if fformat != "png":
                 filename = filename.replace(f".{fformat}",'.png')
                 try:
                     self.savefig(filename)
-                except Exception as e:
+                except Exception:
                     # if fails because of missing dep, then just proceed
                     pass
         self.show ( filename )
@@ -710,7 +711,7 @@ class ValidationObjsBase():
         newfilename = oldfilename.replace(".png",".pdf")
         command = f"convert {oldfilename} {newfilename}"
         import subprocess
-        o = subprocess.getoutput ( command )
+        subprocess.getoutput ( command )
 
     def resultExistsAlready(self,slhafilename : str ) -> bool:
         """ does a result exist already for the given slha file """
@@ -738,7 +739,7 @@ class ValidationObjsBase():
         outputDir = os.path.join ( self.currentSLHADir, "results" )
         if os.path.exists ( outputDir ):
             if self.options["generateData"] == None:
-                logger.info ( f"results folder exists already, and generateData is ondemand, so will use them" )
+                logger.info ( "results folder exists already, and generateData is ondemand, so will use them" )
             else:
                 if self.options["generateData"]==True:
                     logger.warning ( f"weird, {outputDir} already exists, and generateData is {self.options['generateData']}? Removing {outputDir}!" )
@@ -810,7 +811,7 @@ class ValidationObjsBase():
                 from progress import Progress
                 time.sleep(5) ## wait a little
                 dirs = [ self.outputDir.replace("/results","") ]
-                p = Progress ( dirs = dirs, nmax = nmax )
+                Progress ( dirs = dirs, nmax = nmax )
                 return
         modelTester.testPoints( self.willRun, inDir, outputDir, parser, self.db,
                                timeOut, False, parameterFile )
@@ -1075,7 +1076,7 @@ class ValidationObjsBase():
 
     def pprint ( self, *args ) -> None:
         """ convenience """
-        print ( f"[validationObjsBase]", *args )
+        print ( "[validationObjsBase]", *args )
 
     def addDictionaryForFailedPoint ( self, smodelsOutput : dict, axes ) -> None:
         """ a point has failed, no "ExptRes" is in smodelsOutput.
@@ -1091,7 +1092,7 @@ class ValidationObjsBase():
         if complaints["NoResultsFor"]<4:
             logger.info( f"No results for {slhafile}" )
         if complaints["NoResultsFor"]==4:
-            logger.info( f"(quenching more info msgs)" )
+            logger.info( "(quenching more info msgs)" )
 
         Dict = { 'slhafile': slhafile, 'error': 'no result', 'axes': axes,
                  'comment': "no ExptRes in smodelsOutput" }
@@ -1119,7 +1120,7 @@ class ValidationObjsBase():
             try:
                 v = float(t)
                 widths.append ( v )
-            except ValueError as e:
+            except ValueError:
                 pass
         ret = []
         for m in widths:
@@ -1146,7 +1147,7 @@ class ValidationObjsBase():
             try:
                 v = float(t)
                 masses.append ( v )
-            except ValueError as e:
+            except ValueError:
                 pass
         for m in masses:
             if m>0. and m<1e-10:
@@ -1236,7 +1237,7 @@ class ValidationObjsBase():
             if "asimovIsExpected" in self.options:
                 asimovIsExpected = self.options["asimovIsExpected"]
             if asimovIsExpected or useTevatron:
-                f.write(f"[experimentalFeatures]\n" )
+                f.write("[experimentalFeatures]\n" )
             if useTevatron:
                 f.write ( f"tevatroncls = {useTevatron}\n" )
             if asimovIsExpected:
@@ -1245,7 +1246,7 @@ class ValidationObjsBase():
             f.write(f"minmassgapISR = {minmassgapISR}\nmaxcond = {maxcond}\nncpus = {self.ncpus}\n" )
             f.write(f"[database]\npath = {self.databasePath}\nanalyses = {expId}\ntxnames = {txname}\ndataselector = {dataselector}\n" )
             f.write(f"[printer]\noutputFormat = version{outputformat}\noutputType = python\n")
-            f.write(f"[particles]\n")
+            f.write("[particles]\n")
             if not "share.models" in model and not model.endswith(".slha") and not "/" in model:
                 model = f"share.models.{model}"
             f.write(f"model={model}\n" )
@@ -1261,7 +1262,6 @@ class ValidationObjsBase():
                 moreNLLs = self.options["moreNLLs"]
             if moreNLLs:
                 import extendedPythonPrinter
-            f.close()
         return parFile
 
     def getTxname ( self ) -> Optional[object]:
@@ -1284,7 +1284,6 @@ class ValidationObjsBase():
                     current = eval ( f.read() )
                 except Exception as e:
                     logger.info ( f"exception {e}" )
-            f.close()
         for f in fileList:
             if f.endswith ( ".tar.gz" ):
                 continue
@@ -1292,7 +1291,7 @@ class ValidationObjsBase():
                 continue
             try:
                 current.pop ( f )
-            except KeyError as e: # it's not in, so nothing to take out
+            except KeyError: # it's not in, so nothing to take out
                 # we can ignore
                 pass
         self.lockFile()
@@ -1300,7 +1299,6 @@ class ValidationObjsBase():
             from smodels_utils.helper.various import py_dumps
             d = py_dumps(current)
             f.write ( f"{d}\n" )
-            f.close()
         self.unlockFile()
         self.willRun = []
         return
@@ -1318,7 +1316,6 @@ class ValidationObjsBase():
                     current = eval ( f.read() )
                 except Exception as e:
                     logger.info ( f"exception {e}" )
-            f.close()
         cleanedcurrent = {}
         for f,t in current.items():
             dt = ( time.time() - t ) / 60. # minutes
@@ -1341,7 +1338,6 @@ class ValidationObjsBase():
             from smodels_utils.helper.various import py_dumps
             d = py_dumps(current)
             f.write ( f"{d}\n" )
-            f.close()
         self.unlockFile()
         return shouldRun
 
@@ -1367,7 +1363,7 @@ class ValidationObjsBase():
         if os.path.exists ( lockfile ):
             try:
                 os.unlink ( lockfile )
-            except FileNotFoundError as e:
+            except FileNotFoundError:
                 pass
 
     def getAverageTime ( self ) -> float:
@@ -1441,7 +1437,7 @@ class ValidationObjsBase():
         if type(axes ) == str:
             try:
                 axes = eval ( axes )
-            except Exception as e:
+            except Exception:
                 pass
         axes = sortAxesKeys ( axes )
         meta = { "smodelsver": installation.version(), "axes": axes,
@@ -1464,7 +1460,6 @@ class ValidationObjsBase():
         if os.path.exists ( f"{validationDir}/../validation_commentary.txt" ):
             with open( f"{validationDir}/../validation_commentary.txt","rt") as f2:
                 txt=f2.read().strip()
-                f2.close()
                 meta["commentary"]=txt
         if hasattr ( self.expRes.globalInfo, "resultType" ):
             meta["resultType"]=self.expRes.globalInfo.resultType
@@ -1517,8 +1512,8 @@ class ValidationObjsBase():
             from smodels.base.runtime import experimentalFeature
             useTevatronCLs = experimentalFeature ( "tevatroncls" )
             asimovIsExpected = experimentalFeature ( "asimovisexpected" )
-        except Exception as e:
-            self.pprint ( f"experimentalFeature not yet available. its ok we can skip this" )
+        except Exception:
+            self.pprint ( "experimentalFeature not yet available. its ok we can skip this" )
         if useTevatronCLs:
             meta["tevatroncls"]= useTevatronCLs
         if asimovIsExpected:
@@ -1607,11 +1602,11 @@ class ValidationObjsBase():
             try: ## we seem to have two different ways of writing the x,y values
                 x=point["axes"]['x']
                 y=point["axes"]['y']
-            except Exception as e:
+            except Exception:
                 pass
             try:
                 x,y=point["axes"][0],point["axes"][1]
-            except Exception as e:
+            except Exception:
                 pass
             if x == None or y == None:
                 continue
@@ -1657,13 +1652,11 @@ class ValidationObjsBase():
         for point in self.data:
             try: ## we seem to have two different ways of writing the x,y values
                 x,y=point["axes"]['x'],point["axes"]['y']
-            except Exception as e:
+            except Exception:
                 x,y=point["axes"][0],point["axes"][1]
             points.append ( [x,y] )
         xy=np.array ( points )
-        logY=False
         if max ( xy[::,1] ) < 1e-6:
-            logY=True
             points = [ [ x,rescaleWidth(y) ] for x,y in points ]
 
         from scipy.spatial import Voronoi, ConvexHull
