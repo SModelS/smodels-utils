@@ -1373,7 +1373,7 @@ class ValidationObjsBase():
         """
         tot, n = 0., 0
         for d in self.data:
-            if not "t" in d:
+            if not "t[s]" in d:
                 continue
             tot += d["t[s]"]
             n += 1
