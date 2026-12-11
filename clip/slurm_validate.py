@@ -305,6 +305,83 @@ def getTopologies ( analyses : Union[None,str] = None,
         addTopologiesFromDataFiles ( dirpath )
     return sorted ( topologies )
 
+def getNumberOfSignalRegions ( analyses : Union[None,str] = None,
+                               databasepath : Union[None,str] = None ) -> int:
+    """ count the number of signal regions that exist in the database for the
+        selected analyses.
+
+        The database is scanned on disk, which avoids loading the full
+        SModelS database, which is expensive. Every dataset folder carries a
+        dataInfo.txt; a dataset counts as a signal region if it has a
+        dataId that is not None (i.e. it is an efficiency-map-type dataset)
+        and is not a control region (dataId starting with "CR_"), just like
+        in bin/countAnalyses.py. Upper-limit-type datasets (dataId: None)
+        aggregate over all signal regions and are hence not counted.
+
+        Only analyses whose id or folder name match exactly (or via an
+        explicit glob pattern, e.g. "CMS-SUS-16-039*") are selected; no
+        startswith matching is done.
+
+        :param analyses: comma separated analyses as given to --analyses;
+                         None, "all" or "*" means all analyses in the database
+        :param databasepath: path to the database, as given to --databasepath.
+                             Relative paths are interpreted relative to the
+                             validation folder, just like in runValidation.py.
+        :returns: number of signal regions of the selected analyses
+    """
+    import re, fnmatch
+    if databasepath is None:
+        databasepath = "../../smodels-database"
+    dbpath = os.path.expandvars ( os.path.expanduser ( databasepath ) )
+    if not os.path.isabs ( dbpath ):
+        dbpath = os.path.abspath ( f"{codedir}/smodels-utils/validation/{dbpath}" )
+    if not os.path.isdir ( dbpath ):
+        print ( f"[slurm_validate.py] cannot look for signal regions in {dbpath}: assuming none" )
+        return 0
+    wanted = None
+    if analyses not in [ None, "", "all", "*" ]:
+        wanted = [ a.strip() for a in analyses.split(",") if a.strip() ]
+    def isSelected ( aid, dirname ):
+        if wanted is None:
+            return True
+        for pattern in wanted:
+            if ( fnmatch.fnmatchcase ( aid, pattern ) or
+                 fnmatch.fnmatchcase ( dirname, pattern ) ):
+                return True
+        return False
+    nSRs = 0
+    for dirpath, dirnames, filenames in os.walk ( dbpath ):
+        dirnames[:] = [ d for d in dirnames if d != ".git" ]
+        if "globalInfo.txt" not in filenames:
+            continue
+        with open ( os.path.join ( dirpath, "globalInfo.txt" ),
+                    "rt", errors="ignore" ) as f:
+            content = f.read()
+        match = re.search ( r"^\s*id\s*:\s*(\S+)", content, re.MULTILINE )
+        dirname = os.path.basename ( dirpath )
+        aid = match.group(1) if match else dirname
+        if not isSelected ( aid, dirname ):
+            continue
+        ## each dataset folder contains a dataInfo.txt with its dataId
+        for subdirpath, subdirnames, subfilenames in os.walk ( dirpath ):
+            subdirnames[:] = [ d for d in subdirnames if d not in
+                               [ ".git", "orig", "old", "__pycache__" ] ]
+            if "dataInfo.txt" not in subfilenames:
+                continue
+            filepath = os.path.join ( subdirpath, "dataInfo.txt" )
+            with open ( filepath, "rt", errors="ignore" ) as f:
+                dcontent = re.sub ( r"(?m)#.*$", "", f.read() )
+            dmatch = re.search ( r"^\s*dataId\s*:\s*(\S+)", dcontent, re.MULTILINE )
+            if dmatch is None:
+                continue
+            dataId = dmatch.group ( 1 )
+            if dataId in [ "None", "" ]:
+                continue
+            if dataId.startswith ( "CR_" ):
+                continue
+            nSRs += 1
+    return nSRs
+
 def defaultTempname ( analysis_id : Union[None,str], txname : Union[None,str],
                       validationDir : Union[None,str] = None ) -> str:
     """ build the default tempname _V<analysis_id>_<txname>_<idx>
@@ -539,6 +616,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
     if hasHS3:
         ram = int ( 12.0 + 4 * nprocesses )
     elif roofit:
+        nsignals = getNumberOfSignalRegions ( analyses, databasepath )
         ram = int ( 8.0 + 2.5 * nprocesses )
     else:
         ram = int ( 3.0 + .7 * nprocesses )
