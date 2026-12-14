@@ -506,6 +506,7 @@ class ValidationObjsBase():
         filename = filename.replace(f"{self.expRes.globalInfo.id}_","")
         filename = os.path.join(validationDir,filename)
         filename = filename.replace("*","").replace(",","").replace("(","").replace(")","").replace("0.0","0").replace("1.0","1").replace("._","_")
+        filename = filename.replace(".0_","_")
         return filename
 
     def getSLHAdir(self) -> str:
