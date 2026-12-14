@@ -717,11 +717,11 @@ def draw ( options : dict ) -> None:
         printPlotRatio ( f"warn: {smodels_root} does exist. Maybe switch to jsons?" )
     el2 = getSModelSExclusionFromContent ( content1 )
     printPlotRatio ( f"Found SModelS exclusion line with {len(el2)} points." )
-    label="SModelS exclsuion"
+    label="SModelS exclusion"
     for E in el2:
         hasLegend = True
         px = E["x"]
-        plt.plot ( px, E["y"], color='grey', linestyle='-', linewidth=4, label=label )
+        _plotOutlinedLine ( px, E["y"], "grey", label )
         label=""
 
     figname = f'{analysis.replace( options["folder1"],"ratio" )}_{topo}_{validationHelpers.getNiceAxes(axes)}.png'
