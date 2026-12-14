@@ -211,6 +211,19 @@ class HepJsonCreator:
            descr = descr.replace(ext,"")
         return descr
 
+    def sortSRcombs ( self, srcombs ) -> list:
+        """ sort the SR combinations in the order: onnx, pyhf, slv2, slv1,
+        other sl variants, roofit; unknown ones go last """
+        order = { "onnx": 0, "pyhf": 1, "slv2": 2, "slv1": 3, "roofit": 5 }
+        def keyFunc ( x : str ):
+            xL = x.lower()
+            if xL in order:
+                return ( order[xL], x )
+            if xL.startswith ( "sl" ):
+                return ( 4, x )  ## other SL variants
+            return ( 6, x )
+        return sorted ( srcombs, key = keyFunc )
+
     def collectEntry ( self, i : int, er : ExpResult ) -> dict:
         """ collect a single entry, return the dictionary
         :param i: entry #
@@ -224,13 +237,7 @@ class HepJsonCreator:
         dses = er.datasets
         resultType = "EM"
         allSRcombs = er.typeOfStatsModel ( regionSetName = None, specifySL = True )
-        SRcomb = ", ".join ( allSRcombs ) if allSRcombs != None else None
-        """
-        if hasattr ( gI, "covariance" ):
-            SRcomb = "SLv1"
-        if hasattr ( gI, "jsonFiles" ):
-            SRcomb = "pyhf"
-        """
+        SRcomb = ", ".join ( self.sortSRcombs ( allSRcombs ) ) if allSRcombs != None else None
         if len(dses) == 1 and dses[0].dataInfo.dataId == None:
             resultType = "UL"
         Id = self.getAnaId ( gI.id )
