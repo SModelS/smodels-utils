@@ -617,7 +617,7 @@ def validate ( args : Dict, idx ) -> Union[None,int]:
         ram = int ( 12.0 + 4 * nprocesses )
     elif roofit:
         nsignals = getNumberOfSignalRegions ( analyses, databasepath )
-        ram = int ( 8.0 + 2.5 * nprocesses + nsignals * .0033 )
+        ram = int ( 8.0 + 2.5 * nprocesses + nsignals * .0035 )
     else:
         ram = int ( 3.0 + .7 * nprocesses )
     if containerize: ## the container itself needs some RAM
