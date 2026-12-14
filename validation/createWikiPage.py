@@ -172,7 +172,7 @@ class WikiPageCreator:
 This page lists validation plots for all analyses and topologies available in
 SModelS database version %s that can be validated against official results.
 %s. There is also a [list of all analyses](ListOfAnalyses%s),
-a list of [all SMS topologies](SmsDictionary%s), and an explicit [comparison of best-SR vs combined-SR](ExclComparison%s) exclusion lines. The validation of the implementation of VLQ results from arXiv:2609.00127 against that paper is available [in this PDF file][(https://smodels.github.io/docs/VLQ_validation.pdf).
+a list of [all SMS topologies](SmsDictionary%s), and an explicit [comparison of best-SR vs combined-SR](ExclComparison%s) exclusion lines. The validation of the implementation of VLQ results from arXiv:2609.00127 against that paper is available [in this PDF file](https://smodels.github.io/docs/VLQ_validation.pdf).
 
 The validation procedure for upper limit maps used here is explained in [arXiv:1312.4175](http://arxiv.org/abs/1312.4175),  [EPJC May 2014, 74:2868](http://link.springer.com/article/10.1140/epjc/s10052-014-2868-5), section 4. For validating efficiency maps, a very similar procedure is followed. For every input point, the best signal region is chosen. If a covariance matrix has been published, we present the combined limit of all signal regions. The experimental upper limits are compared with the theoretical predictions for that signal region.
 
