@@ -170,11 +170,9 @@ class WikiPageCreator:
 # Validation plots for SModelS-v%s
 
 This page lists validation plots for all analyses and topologies available in
-the SMS results database that can be validated against official results.
-%s. The list has been created from the
-database version %s, including the Fastlim tarball that is shipped separately.
-There is also a [list of all analyses](ListOfAnalyses%s),
-a list of [all SMS topologies](SmsDictionary%s), and an explicit [comparison of best-SR vs combined-SR](ExclComparison%s) exclusion lines.
+SModelS database version %s that can be validated against official results.
+%s. There is also a [list of all analyses](ListOfAnalyses%s),
+a list of [all SMS topologies](SmsDictionary%s), and an explicit [comparison of best-SR vs combined-SR](ExclComparison%s) exclusion lines. The validation of the implementation of VLQ results from arXiv:2609.00127 against that paper is available [in this PDF file][(https://smodels.github.io/docs/VLQ_validation.pdf).
 
 The validation procedure for upper limit maps used here is explained in [arXiv:1312.4175](http://arxiv.org/abs/1312.4175),  [EPJC May 2014, 74:2868](http://link.springer.com/article/10.1140/epjc/s10052-014-2868-5), section 4. For validating efficiency maps, a very similar procedure is followed. For every input point, the best signal region is chosen. If a covariance matrix has been published, we present the combined limit of all signal regions. The experimental upper limits are compared with the theoretical predictions for that signal region.
 
@@ -182,7 +180,7 @@ Note that the SModelS validation plots show on- and off-shell regions
 separately (e.g., T2tt and T2ttoff) while the exclusion lines given by ATLAS or
 CMS are for on- and off-shell at once.
 
-""" % ( self.db.databaseVersion, whatIsIncluded, self.db.databaseVersion,
+""" % ( self.db.databaseVersion, self.db.databaseVersion, whatIsIncluded,
         self.dotlessv, self.dotlessv, self.dotlessv ) )
         if self.ugly:
             self.file.write ( f"\nTo [official validation plots](Validation{self.db.databaseVersion.replace('.', '')})\n\n" )
