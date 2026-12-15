@@ -660,7 +660,7 @@ class ValidationObjsBase():
         """
 
         if self.isOneDimensional():
-            from oneDPlots import create1DPlot as createUglyPlot
+            from oneDPlot import create1DPlot as createUglyPlot
         else:
             from uglyMatplotlib import createUglyPlot
         self.plot, self.base = createUglyPlot( self,silentMode=silentMode,

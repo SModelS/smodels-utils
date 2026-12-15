@@ -176,6 +176,9 @@ def validatePlot( expRes, txnameStr : str, axes, slhadir, options : dict,
         valPlot.savePlot( fformat = "png" )
         if options["pdfPlots"]:
             valPlot.toPdf()
+        if valPlot.isOneDimensional() and options.get ( "printReproduceCommand", True ):
+            print ( f"[runValidation] reproduce this plot with:\n"
+                    f"{reproduceOneDCommand ( valPlot, options )}" )
     return valPlot
 
 def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
@@ -271,6 +274,36 @@ def reproduceCommand ( valPlot, general_options : dict,
     _appendOptionArgs ( parts, general_options, generalDefaults, "general",
                         skipGeneral )
     _appendOptionArgs ( parts, specific_options, specificDefaults, "specific" )
+    return " ".join ( parts )
+
+
+def reproduceOneDCommand ( valPlot, options : dict ) -> str:
+    """ return the oneDPlot.py command that reproduces this 1d plot """
+    script = "./oneDPlot.py"
+    parts = [ shlex.quote ( script ),
+              "-a", shlex.quote ( str ( valPlot.expRes.globalInfo.id ) ),
+              "-t", shlex.quote ( str ( valPlot.txName ) ) ]
+    axes = _axesArg ( valPlot.axes )
+    if axes:
+        parts += [ "-A", shlex.quote ( axes ) ]
+    databasePath = getattr ( valPlot, "databasePath", None )
+    if not databasePath:
+        databasePath = options.get ( "databasepath" )
+    if databasePath:
+        databasePath = os.path.expanduser ( str ( databasePath ) )
+        parts += [ "-d", shlex.quote ( os.path.abspath ( databasePath ) ) ]
+    validationFolder = options.get ( "validationFolder", "validation" )
+    if validationFolder and validationFolder != "validation":
+        parts += [ "--validationFolder", shlex.quote ( str ( validationFolder ) ) ]
+    if options.get ( "plotInverse", False ):
+        parts.append ( "--plotInverse" )
+    if options.get ( "limitsOnXSecs", False ):
+        parts.append ( "--limitsOnXSecs" )
+    style = options.get ( "style", "" )
+    if style:
+        parts += [ "--style", shlex.quote ( str ( style ) ) ]
+    if options.get ( "show", False ):
+        parts.append ( "--show" )
     return " ".join ( parts )
 
 def drawPaperPlot ( valPlot, general_options : dict,
