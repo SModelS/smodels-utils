@@ -19,6 +19,7 @@ from smodels_utils.plotting import mpkitty as plt
 import matplotlib
 import numpy
 from scipy.interpolate import griddata
+from scipy.spatial import QhullError
 
 from smodels_utils.helper import prettyDescriptions
 from smodels_utils.helper.terminalcolors import *
@@ -541,7 +542,20 @@ def draw ( options : dict ) -> None:
     if len(xpoints)<3:
         printPlotRatio ( f"only {len(xpoints)} points for griddata. not plotting" )
         return
-    col = griddata ( xpoints, points[::,dim], yx, rescale=True )
+    try:
+        col = griddata ( xpoints, points[::,dim], yx, rescale=True )
+    except QhullError as err:
+        # QH6154 & co: the points are degenerate (e.g. coplanar), so that
+        # no triangulation/interpolation is possible. Complain loudly,
+        # skip this plot, and let the rest of runValidation.py carry on.
+        stars = "*" * 80
+        printPlotRatio ( f"{RED}{stars}" )
+        printPlotRatio ( f"{RED}*** FATAL: cannot interpolate griddata for {ipath2}:" )
+        printPlotRatio ( f"{RED}*** {err}" )
+        printPlotRatio ( f"{RED}*** skipping this plot.{RESET}" )
+        printPlotRatio ( f"{RED}{stars}{RESET}" )
+        logger.error ( f"griddata failed for {ipath1} / {ipath2}: {err}" )
+        return
     if err_msgs > 0:
         ntot = len( content2["data"] )
         printPlotRatio ( f"couldnt find data for {err_msgs}/{ntot} points" )
