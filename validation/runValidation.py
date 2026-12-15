@@ -302,6 +302,8 @@ def reproduceOneDCommand ( valPlot, options : dict ) -> str:
     style = options.get ( "style", "" )
     if style:
         parts += [ "--style", shlex.quote ( str ( style ) ) ]
+    if options.get ( "addLogo", False ):
+        parts.append ( "--logo" )
     if options.get ( "show", False ):
         parts.append ( "--show" )
     return " ".join ( parts )
@@ -1162,6 +1164,7 @@ if __name__ == "__main__":
                 "limitsOnXSecs" : True, # 1d plots only, plot ul, not r
                 "ratioPlots": True, ## create ratioplots if possible
                 "bestSRPlots": True, ## create best SR plots if meaningful
+                "addLogo": True, ## add SModelS logo to 1D plots (and reproduce command)
                 # "" and "sabine" are known
                 # style "sabine": SR label "pyhf combining 2 SRs" gets moved to
                 # top left corner of temperature p lot in pretty print

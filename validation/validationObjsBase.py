@@ -601,8 +601,12 @@ class ValidationObjsBase():
             from smodels_utils.helper.various import pngMetaInfo
             metadata = pngMetaInfo()
             self.plot.savefig(filename,metadata=metadata , dpi = dpi )
-        from addLogoToPlots import addLogo
-        addLogo ( filename, dpi = dpi, y_offset = y_offset )
+        # Matplotlib 1D plots can draw the logo inside the axes (when enabled).
+        if getattr ( self.plot, "_smodels_logo_inside", False ):
+            return
+        if add_logo:
+            from addLogoToPlots import addLogo
+            addLogo ( filename, dpi = dpi, y_offset = y_offset )
 
     def savePlot( self,validationDir : Union[None,str] = None,
                   fformat : str = 'png' ) -> bool:
@@ -639,11 +643,12 @@ class ValidationObjsBase():
                import subprocess
                subprocess.getoutput ( cmd )
         else:
-            self.savefig(filename)
+            add_logo = bool ( self.options.get ( "addLogo", False ) )
+            self.savefig(filename, add_logo = add_logo )
             if fformat != "png":
                 filename = filename.replace(f".{fformat}",'.png')
                 try:
-                    self.savefig(filename)
+                    self.savefig(filename, add_logo = add_logo )
                 except Exception:
                     # if fails because of missing dep, then just proceed
                     pass

@@ -179,9 +179,52 @@ def _draw_exclusion_markers(
             else:
                 rmin, rmax = (frac ** 3) * min(source), max(source) / frac
 
+        # +/-1 sigma expected exclusion markers (P1/M1) should be shorter.
+        if "P1" in name or "M1" in name:
+            ymid = math.sqrt(max(rmin, 1e-30) * max(rmax, 1e-30)) if rmin > 0 and rmax > 0 else (rmin + rmax) / 2.0
+            yr = math.log(rmax / max(rmin, 1e-30)) if (rmin > 0 and rmax > 0) else (rmax - rmin)
+            # shrink vertical extent around the middle (but keep them visible)
+            span_factor = 0.68
+            if rmin > 0 and rmax > 0:
+                rmin_p = math.exp(math.log(max(ymid, 1e-30)) - 0.5 * yr * span_factor)
+                rmax_p = math.exp(math.log(max(ymid, 1e-30)) + 0.5 * yr * span_factor)
+            else:
+                half = (rmax - rmin) * span_factor * 0.5
+                rmin_p, rmax_p = ymid - half, ymid + half
+        else:
+            rmin_p, rmax_p = rmin, rmax
+
         for xval in sorted(_get_x_values(curve.get("points", []), xrange)):
-            ax.plot([xval, xval], [rmin, rmax], c=color, linestyle=linestyle, label=legend_label)
+            ax.plot([xval, xval], [rmin_p, rmax_p], c=color, linestyle=linestyle, label=legend_label)
             legend_label = ""
+
+
+def _add_logo_inside_axes(ax: Any) -> None:
+    """Place the SModelS logo inside the plot axes (bottom-left).
+
+    The logo is drawn as an axes-anchored image so it stays within the frame.
+    """
+    logo_path = os.path.join(os.path.dirname(__file__), "smodels-transparent.png")
+    if not os.path.exists(logo_path):
+        return
+    try:
+        import matplotlib.image as mpimg
+        from matplotlib.offsetbox import AnnotationBbox, OffsetImage
+
+        image = mpimg.imread(logo_path)
+        # zoom chosen to be visible but unobtrusive; inside axes
+        image_box = OffsetImage(image, zoom=0.12)
+        ab = AnnotationBbox(
+            image_box,
+            (0.02, 0.02),
+            xycoords="axes fraction",
+            frameon=False,
+            box_alignment=(0.0, 0.0),
+            zorder=10,
+        )
+        ax.add_artist(ab)
+    except Exception as exc:
+        logger.debug("Could not add SModelS logo to 1D plot: %s", exc)
 
 
 def create1DPlot(
@@ -329,7 +372,7 @@ def create1DPlot(
         ylabel = r"$\sigma$ [pb]"
         ax.set_yscale("log")
     ax.set_ylabel(ylabel)
-    ax.set_xlabel(r"m(mother) [GeV]", labelpad=-1.0, loc="right")
+    ax.set_xlabel(r"m(mother) [GeV]", labelpad=4.0, loc="right")
 
     if limits_on_xsecs and values["signal"]["x"]:
         ax.plot(
@@ -356,30 +399,64 @@ def create1DPlot(
     # Use a shared x-gap threshold so dashed/solid category lines break at the
     # same discontinuities (prevents dashed segments from bridging into a
     # neighboring category region).
+    category_order = ["excluded", "excluded_border", "allowed_border", "allowed"]
     all_scan_x = [x for x in xvs if math.isfinite(x)]
     if not all_scan_x:
         all_scan_x = [
             x
-            for name in ["excluded", "excluded_border", "allowed_border", "allowed"]
+            for name in category_order
             for x in (values[name]["x"] + values[name]["ex"])
             if math.isfinite(x)
         ]
     min_dx = _min_gap(sorted(set(all_scan_x)))
-    max_gap = (min_dx * 2.1) if min_dx > 0.0 else None
+    # Break when the gap is larger than one regular grid step.
+    # This also prevents lines from bridging across category transitions.
+    max_gap = (min_dx * 1.1 + 1e-6) if min_dx > 0.0 else None
 
-    for name in ["excluded", "excluded_border", "allowed_border", "allowed"]:
+    # Category boundaries: each category line must not extend beyond where the
+    # next category begins (e.g. red ends at leftmost orange point).
+    category_xmin: dict[str, float | None] = {}
+    for name in category_order:
+        xs_all = [x for x in values[name]["x"] + values[name]["ex"] if math.isfinite(x)]
+        category_xmin[name] = min(xs_all) if xs_all else None
+
+    def _clip_right(xs: list[float], ys: list[float], right_bound: float | None) -> tuple[list[float], list[float]]:
+        if right_bound is None:
+            return xs, ys
+        out_x: list[float] = []
+        out_y: list[float] = []
+        for xval, yval in zip(xs, ys):
+            if xval <= right_bound + 1e-6:
+                out_x.append(xval)
+                out_y.append(yval)
+        return out_x, out_y
+
+    for i, name in enumerate(category_order):
+        right_bound = None
+        for j in range(i + 1, len(category_order)):
+            candidate = category_xmin.get(category_order[j])
+            if candidate is not None:
+                right_bound = candidate
+                break
+
         xs = values[name]["x"]
         ys = values[name]["y"]
+        exs = values[name]["ex"]
         eys = list(values[name]["ey"])
         if inverse:
             ys = [1.0 / y for y in ys]
             eys = [1.0 / e for e in eys]
+
+        # Clip only dashed (expected) lines at category boundaries.
+        # Solid (observed) lines keep their original extent.
+        exs_plot, eys_plot = _clip_right(exs, eys, right_bound)
+
         _plot_chunks(
             ax, xs, ys,
             color=colors[name], marker="o", label=labels[name], linestyle="-", max_gap=max_gap
         )
         _plot_chunks(
-            ax, values[name]["ex"], eys,
+            ax, exs_plot, eys_plot,
             color=colors[name], marker=".", label="", linestyle=":", max_gap=max_gap
         )
 
@@ -436,14 +513,40 @@ def create1DPlot(
     if kfactor is not None and abs(float(kfactor) - 1.0) > 1e-4:
         ax.text(0.93, 0.18, f"k-factor {float(kfactor):.2f}", c="gray", fontsize=10, rotation=90, transform=fig.transFigure)
 
+    if options.get("addLogo", False):
+        _add_logo_inside_axes(ax)
+        # mark figure so validationObjsBase.savefig does not add an external logo
+        setattr(fig, "_smodels_logo_inside", True)
+
     figure_url = getFigureUrl(validationPlot)
     subtitle = getDatasetDescription(validationPlot, maxLength=60)
-    ax.text(-0.12, -0.10, subtitle, transform=ax.transAxes, c="grey")
+    # Place metadata below the x-axis label with a bit more spacing.
+    ax.text(-0.12, -0.13, subtitle, transform=ax.transAxes, c="grey", fontsize=8, va="top")
     if figure_url:
-        ax.text(-0.15, -0.132, figure_url, fontsize=7, c="b", transform=ax.transAxes)
+        url_text = str(figure_url)
+        max_url_len = 70
+        if len(url_text) > max_url_len:
+            # Prefer breaking at a path separator near the middle.
+            split_at = url_text.rfind("/", 0, max_url_len)
+            if split_at < 30:
+                split_at = max_url_len
+            url_text = url_text[:split_at] + "\n" + url_text[split_at:]
+        ax.text(-0.12, -0.18, url_text, fontsize=7, c="b", transform=ax.transAxes, va="top")
 
     if inverse and xvs:
         ax.plot([min(xvs), max(xvs)], [1.0, 1.0], c="k")
+
+    # Leave room for x-label + metadata lines below the axes.
+    url_lines = 1
+    if figure_url:
+        url_lines = 2 if len(str(figure_url)) > 70 else 1
+    if figure_url and url_lines > 1:
+        bottom = 0.21
+    elif figure_url:
+        bottom = 0.18
+    else:
+        bottom = 0.15
+    fig.subplots_adjust(bottom=bottom)
 
     return fig, plt
 
@@ -480,26 +583,136 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--xrange", default=None, help='x range as "[min,max]"')
     parser.add_argument("--show", action="store_true", default=False, help="show plot interactively")
     parser.add_argument("--style", default="", help='style string (e.g. "xaxis:[200,3000]")')
+    parser.add_argument(
+        "--logo",
+        action="store_true",
+        dest="addLogo",
+        default=False,
+        help="add the SModelS logo inside the plot",
+    )
     return parser
 
 
-def _load_validation_file(expRes: Any, txname: str, validation_folder: str, validation_file: str | None) -> str:
-    """Resolve and return the validation data file path."""
-    if validation_file:
-        return validation_file
+def _short_tx_name_for_match(txname: str) -> str:
+    """Return a permissive short txname used for file matching."""
     try:
         from validation.validationHelpers import shortTxName
     except Exception:
         from validationHelpers import shortTxName  # type: ignore
+    try:
+        short = str(shortTxName([txname]))
+    except Exception:
+        short = str(txname)
+    # Guard against shortTxName(string) style misuse returning odd results.
+    if not short or (txname not in short and short not in txname):
+        return str(txname)
+    return short
 
-    pattern = os.path.join(expRes.path, validation_folder, f"{shortTxName(txname)}*.py")
-    files = sorted(glob.glob(pattern))
+
+def _normalize_axes_str(axes: Any) -> str:
+    """Normalize axes to a comparable string representation."""
+    if axes is None:
+        return ""
+    if isinstance(axes, str):
+        s = axes.strip()
+        try:
+            return str(_parse_axes(s))
+        except Exception:
+            return s.replace(" ", "")
+    return str(axes)
+
+
+def _load_validation_file(
+    expRes: Any,
+    txname: str,
+    validation_folder: str,
+    validation_file: str | None,
+    axes: Any = None,
+) -> str:
+    """Resolve and return the validation data file path."""
+    if validation_file:
+        return validation_file
+
+    short = _short_tx_name_for_match(txname)
+    folders = [validation_folder]
+    # common fallbacks when a custom validation folder is missing/empty
+    for fallback in ["validation", "validation_330", "validation_combined"]:
+        if fallback not in folders:
+            folders.append(fallback)
+
+    patterns: list[str] = []
+    files: list[str] = []
+    for folder in folders:
+        folder_patterns = [
+            os.path.join(expRes.path, folder, f"{txname}*.py"),
+            os.path.join(expRes.path, folder, f"{short}*.py"),
+            os.path.join(expRes.path, folder, "*.py"),
+        ]
+        patterns.extend(folder_patterns)
+        for pattern in folder_patterns:
+            found = sorted(glob.glob(pattern))
+            if found:
+                files = found
+                break
+        if files:
+            break
     if not files:
-        print(f"[oneDPlot] no validation file found matching {pattern}")
+        tried = os.path.join(expRes.path, validation_folder, f"{txname}*.py")
+        print(f"[oneDPlot] no validation file found matching {tried}")
+        print(f"[oneDPlot] also tried folders: {', '.join(folders)}")
         sys.exit(1)
-    if len(files) > 1:
-        print(f"[oneDPlot] multiple validation files found, using {files[0]}")
-    return files[0]
+
+    # Prefer files whose name/content matches txname and (optionally) axes.
+    wanted_axes = _normalize_axes_str(axes)
+    scored: list[tuple[int, str]] = []
+    for path in files:
+        name = os.path.basename(path)
+        score = 0
+        if name.startswith(txname):
+            score -= 20
+        if txname in name:
+            score -= 10
+        if short and short in name:
+            score -= 3
+        if wanted_axes:
+            try:
+                # cheap content check; files are small enough
+                with open(path) as f:
+                    txt = f.read()
+                if wanted_axes in _normalize_axes_str(txt):
+                    score -= 30
+                elif wanted_axes in txt.replace(" ", ""):
+                    score -= 20
+            except Exception:
+                pass
+        scored.append((score, path))
+    scored.sort()
+    best = [p for s, p in scored if s == scored[0][0]] or [scored[0][1]]
+
+    if len(best) > 1:
+        # If axes were given, try to disambiguate by parsing metadata.
+        if wanted_axes:
+            try:
+                from validation.validationHelpers import getValidationFileContent
+            except Exception:
+                from validationHelpers import getValidationFileContent  # type: ignore
+            matched: list[str] = []
+            for path in best:
+                try:
+                    content = getValidationFileContent(path)
+                except Exception:
+                    continue
+                if not isinstance(content, dict):
+                    continue
+                c_tx = str(content.get("txName", ""))
+                c_axes = _normalize_axes_str(content.get("axes"))
+                if c_tx == txname and c_axes == wanted_axes:
+                    matched.append(path)
+            if matched:
+                best = matched
+        if len(best) > 1:
+            print(f"[oneDPlot] multiple validation files found, using {best[0]}")
+    return best[0]
 
 
 def _parse_axes(axes: Any) -> Any:
@@ -563,8 +776,10 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
     exp_res = exp_res_list[0]
 
-    validation_file = _load_validation_file(exp_res, args.txname, args.validationFolder, args.validationfile)
-    content = getValidationFileContent(validation_file, dbpath=dbpath)
+    validation_file = _load_validation_file(
+        exp_res, args.txname, args.validationFolder, args.validationfile, axes=args.axes
+    )
+    content = getValidationFileContent(validation_file)
     if not content:
         print(f"[oneDPlot] could not read {validation_file}")
         sys.exit(1)
@@ -598,6 +813,7 @@ def main(argv: list[str] | None = None) -> None:
         "limitsOnXSecs": args.limitsOnXSecs,
         "extraInfo": False,
         "style": style,
+        "addLogo": args.addLogo,
     }
 
     fig, plt = create1DPlot(vp, silentMode=not args.show, options=options)
@@ -610,11 +826,15 @@ def main(argv: list[str] | None = None) -> None:
         base = os.path.splitext(os.path.basename(validation_file))[0]
         output = os.path.join(os.path.dirname(validation_file) or ".", f"{base}_1d.png")
 
-    fig.tight_layout()
-    fig.savefig(output)
+    fig.tight_layout(rect=[0.0, 0.06, 0.98, 1.0])
+    fig.savefig(output, bbox_inches="tight")
     print(f"[oneDPlot] saved to {output}")
     if args.show:
-        plt.show()
+        try:
+            from validation.validationHelpers import showPlot
+        except Exception:
+            from validationHelpers import showPlot  # type: ignore
+        showPlot(output)
 
 
 if __name__ == "__main__":

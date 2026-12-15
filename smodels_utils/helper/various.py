@@ -344,11 +344,13 @@ def getExclusionCurvesForV2(jsonfile,txname=None,axes=None, get_all=False,
 
     ret = {}
     maxes = axes
-    if maxes != None:
-        maxes = axes.replace(" ","").strip()
+    if maxes is not None:
+        if not isinstance(maxes, str):
+            maxes = str(maxes)
+        maxes = maxes.replace(" ","").strip()
     from sympy import var
     x,y,z,w = var('x y z w')
-    caxes = eval ( maxes )
+    caxes = eval ( maxes ) if maxes is not None else None
     if type(caxes)==dict:
         from smodels_utils.dataPreparation.graphMassPlaneObjects import GraphMassPlane
         maxes = GraphMassPlane.getNiceAxes ( maxes )
