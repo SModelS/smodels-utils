@@ -830,10 +830,9 @@ def main(argv: list[str] | None = None) -> None:
     fig.savefig(output, bbox_inches="tight")
     print(f"[oneDPlot] saved to {output}")
     if args.show:
-        try:
-            from validation.validationHelpers import showPlot
-        except Exception:
-            from validationHelpers import showPlot  # type: ignore
+        # use the same terminal viewer path as runValidation.py (timg first)
+        from validationHelpers import showPlot
+
         showPlot(output)
 
 
