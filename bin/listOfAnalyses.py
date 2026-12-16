@@ -31,6 +31,7 @@ class Lister:
         self.n_homegrown = 0
         self.stats = set()
         self.github_io = "../../smodels.github.io/"
+        self.nonAggregated = set()
 
     def metaStatisticsPlot ( self ):
         if not self.add_version:
@@ -317,6 +318,7 @@ class Lister:
         ret.append ( "EMs" )
         if self.likelihoods:
             ret.append ( "SR comb. [(3)](#A3)" )
+        ret.append ( "more detailed version in" )
         return ret
 
     def moveToGithub( self ):
@@ -509,7 +511,21 @@ class Lister:
             llhd = ",".join ( totalset )
             # llhd = "".join ( set ( [ self.whatLlhdInfo ( x ) for x in canas ] ) )
             self.f.write ( f" {llhd} |" )
+        smoredetailed = ""
+        if self.hasNonAggregatedVersion ( canas ):
+            smoredetailed = "nonaggregated"
+        self.f.write ( f" {smoredetailed} |" )
         self.f.write ( "\n" )
+
+    def hasNonAggregatedVersion ( self, canas : list ) -> bool:
+        """ do we have both an aggregated and a non-aggregated version
+            (e.g. '-eff') of this analysis?
+        :param canas: list of all ExpResults of a given analysis
+        """
+        hasAgg = any ( "-agg" in c.globalInfo.id for c in canas )
+        hasNonAgg = any ( c.globalInfo.id in self.nonAggregated \
+                          for c in canas )
+        return hasAgg and hasNonAgg
 
     def linkIfYes ( self, B : bool, anaId : str, linkTo : str ) -> str:
         """ if B is True, then link to validation plot
@@ -678,6 +694,10 @@ class Lister:
             self.expRes = manips.filterFastLimFromList ( self.expRes )
         if not self.includeYieldsOnly:
             self.expRes = manips.filterYieldsOnlyFromList ( self.expRes )
+        ## the non-aggregated results, i.e. those for which an aggregated
+        ## twin result exists
+        nonaggs = manips.filterNonAggregatedFromList ( self.expRes, invert = True )
+        self.nonAggregated = set ( [ r.globalInfo.id for r in nonaggs ] )
         self.backup()
         self.f = open ( filename, "w" )
         self.header()
