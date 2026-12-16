@@ -23,6 +23,15 @@ FORMAT = '%(levelname)s in %(module)s.%(funcName)s() in %(lineno)s: %(message)s'
 logging.basicConfig(format=FORMAT)
 logger = logging.getLogger(__name__)
 
+def _isSymmetrical ( axesDict : Dict ) -> bool:
+    """Check if a parameters map is symmetrical, i.e. the second half of
+    its entries repeats the first half (e.g. {0 : 'x', 1 : 'y', 2 : 'x', 3 : 'y'}).
+    """
+    if len ( axesDict ) % 2 == 1:
+        return False ## odd number of entries
+    n = len ( axesDict ) // 2
+    return all ( axesDict[i] == axesDict[i + n] for i in range ( n ) )
+
 class GraphMassPlane(MassPlaneBase):
     """
     Holds all information related to one mass plane, defined by a
@@ -46,24 +55,16 @@ class GraphMassPlane(MassPlaneBase):
             return None
         axesDict = dict ( axesDict ) ## do not modify the caller's dictionary
 
-        def isSymmetrical ( axesDict : Dict ) -> bool:
-            """ check if dictionary is symmetrical """
-            if len(axesDict)%2==1:
-                return False ## odd number of entries
-            n = len(axesDict)//2
-            return all ( axesDict[i] == axesDict[i+n] for i in range ( n ) )
-
-        if isSymmetrical ( axesDict ):
-            n = len(axesDict)//2
-            for i in range(n,2*n):
-                axesDict.pop(i)
+        if _isSymmetrical ( axesDict ):
+            n = len ( axesDict ) // 2
+            for i in range ( n, 2 * n ):
+                axesDict.pop ( i )
         ret = "_".join ( map ( str, axesDict.values() ) )
-        return ret.replace("/","d")
+        return ret.replace ( "/","d" )
 
     def __init__( self, txDecay, parametersMap : Dict ) -> None:
         """
-        sets the branches to the given axes and initialize the mass plane related
-        values an objects
+        initialize the mass plane related values and objects
 
         :param txDecay: object of type TxDecay
         :param parametersMap: dictionary mapping the branch particle index to the

@@ -17,7 +17,7 @@ from typing import Dict, List, Optional
 from sympy import var
 
 from smodels_utils.dataPreparation.massPlaneObjectsBase import \
-         MassPlaneBase, _evalAxes, x, y, z, w
+         MassPlaneBase, _evalAxes, x, y, z, w # x,y,z,w are re-exported (used by the convert.py scripts)
 
 FORMAT = '%(levelname)s in %(module)s.%(funcName)s() in %(lineno)s: %(message)s'
 logging.basicConfig(format=FORMAT)
@@ -73,20 +73,6 @@ class MassPlane(MassPlaneBase):
                 if xvar not in xvars:
                     xvars.append ( xvar )
         self.xvars = xvars #All variables used in defining the axes
-
-    @classmethod
-    def _fromParsedString ( cls, txname, parsed ) -> MassPlaneBase:
-        """Build a MassPlane, or a GraphMassPlane for dictionary axes.
-
-        :param txname: txname string (e.g. T1)
-        :param parsed: the evaluated axes expression
-        :return: MassPlane or GraphMassPlane instance
-        """
-        if isinstance ( parsed, dict ):
-            from smodels_utils.dataPreparation.graphMassPlaneObjects import \
-                 GraphMassPlane
-            return GraphMassPlane ( txname, parsed )
-        return cls ( txname, parsed )
 
     @classmethod
     def getNiceAxes( cls, axesStr : str ) -> Optional[str]:

@@ -117,22 +117,20 @@ class MassPlaneBase(object):
     def fromString ( cls, txname, axesStr : str ) -> Optional["MassPlaneBase"]:
         """Build a mass plane from its string representation.
 
+        For a dictionary axes definition a GraphMassPlane is built,
+        otherwise a MassPlane.
+
         :param txname: txname string (e.g. T1)
         :param axesStr: representation of the axes, e.g. '[[x,y],[x,y]]'
         :return: mass plane instance, or None for an empty string
         """
         if _isEmptyAxesString ( axesStr ):
             return None
-        return cls._fromParsedString ( txname, eval ( axesStr ) )
-
-    @classmethod
-    def _fromParsedString ( cls, txname, parsed : Any ) -> "MassPlaneBase":
-        """Build a mass plane from an already parsed axes expression.
-
-        :param txname: txname string (e.g. T1)
-        :param parsed: the evaluated axes expression
-        :return: mass plane instance
-        """
+        parsed = _evalAxes ( axesStr )
+        if isinstance ( parsed, dict ): ## graph-style axes definition
+            from smodels_utils.dataPreparation.graphMassPlaneObjects import \
+                 GraphMassPlane
+            return GraphMassPlane ( txname, parsed )
         return cls ( txname, parsed )
 
     def _defaultDataCoordinateMap ( self ) -> Dict:
@@ -486,10 +484,6 @@ class Axes(object):
         for xv in self._xvars:
             self._xyFunction[xv] = _lambdify(self._massVars+self._widthVars,xy[xv],'math',dummify=False)
 
-    def tuplesInMassContainer ( self, massArray ):
-        """Return True if the mass array contains (mass,width) tuples."""
-        return any ( isinstance ( mass, tuple ) for mass in massArray )
-
     def _logOnce ( self, line : str, logFunc ):
         """Log <line> with <logFunc>, suppressing repeated messages."""
         if line not in self.hasWarned:
@@ -602,7 +596,7 @@ class WildAxes(Axes):
         return cls([],[])
 
 
-    def getXYValues(self,massArray, width=None):
+    def getXYValues ( self, massArray, widthArray : Optional[List] = None ) -> None:
 
         return None
 
