@@ -622,16 +622,15 @@ def checkForBestSRPlots ( expRes, txname : str, ax, db, combine : bool,
     ana = _analysisFromDatafile ( dbpath, datafile )
     valfile = os.path.basename ( datafile )
     # print ( f"dbpath {dbpath}, ana {ana}, valfile {valfile}" )
-    max_x, max_y = None, None
     rank = 1
     nmax = 6
     saxes = _sanitizeAxisName ( axis )
     output = f"{os.path.dirname(datafile)}/bestSR_{txname}_{saxes}.png"
     logger.info ( f"saving bestSR plot to {YELLOW}{output}{RESET}" )
-    defcolors = None
     from plotBestSRs import plot
-    plot( dbpath, ana, valfile, max_x, max_y, output, defcolors, rank, nmax,
-          opts["show"], validationPlot )
+    plot( { "dbpath": dbpath, "analysis": ana, "validationfiles": valfile,
+            "outputfile": output, "rank": rank, "nmax": nmax,
+            "show": opts["show"], "validationPlot": validationPlot } )
     return True
 
 def copyParfileToValidationDir ( parfile : Optional[str], expRes,

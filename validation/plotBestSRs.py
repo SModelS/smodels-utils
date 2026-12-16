@@ -298,27 +298,83 @@ def _outputFileName ( outputfile : str, analysis : str, txnames : list,
     fname = fname.replace ( "@r", rankDescription ( rank ) )
     return intifyAxesTitle ( fname )
 
-def plot( dbpath : str, analysis : str, validationfiles : str,
-        max_x : Optional[float], max_y : Optional[float],
-        outputfile : str, defcolors : Union[None,list,str], rank : int,
-        nmax : int, show : bool = False,
-        validationPlot : Optional[Any] = None ) -> Optional[str]:
+plotDefaults : Dict[str,Any] = {
+    ## path to database
+    "dbpath": "../../smodels-database/",
+    ## analysis to consider
+    "analysis": "CMS-SUS-16-050-eff",
+    ## T*.py files, comma separated
+    "validationfiles": "T2tt_2EqMassAx_EqMassBy.py",
+    ## upper bound on the x axis, None for the range in the ini file
+    "max_x": None,
+    ## upper bound on the y axis, None for the range in the ini file
+    "max_y": None,
+    ## name of outputfile, using @a, @t, and @r to stand for
+    ## analysis, topology, and rank, respectively
+    "outputfile": "./@rSR_@a_@t.png",
+    ## user-specified colors, None for defaults
+    "defcolors": None,
+    ## draw best (rank=1), or second best, or ...
+    "rank": 1,
+    ## maximum number of SRs to draw
+    "nmax": 6,
+    ## show plot in the terminal (kitty only)
+    "show": False,
+    ## if given, use its axes description on the plot
+    "validationPlot": None,
+}
+
+def _completeParams ( params : Optional[dict] ) -> dict:
+    """ complete the parameter dictionary <params>, i.e. fill up missing
+    entries with the defaults in plotDefaults; unknown keys are reported
+    and dropped.
+
+    :param params: caller-specified parameters, None for all defaults
+    :returns: a complete parameter dictionary
+    """
+    ret = dict ( plotDefaults ) ## work on a copy, do not touch plotDefaults
+    if params is None:
+        return ret
+    for key, value in params.items():
+        if key not in ret:
+            _print ( f"unknown parameter '{key}', ignoring it" )
+            continue
+        ret[ key ] = value
+    return ret
+
+def plot( params : Optional[dict] = None ) -> Optional[str]:
     """ plot the best signal region per validation point.
 
-    :param dbpath: path to database
-    :param analysis: analysis to consider
-    :param validationfiles: T*.py files, comma separated
-    :param max_x: upper bound on the x axis, None for the range in the ini file
-    :param max_y: upper bound on the y axis, None for the range in the ini file
-    :param outputfile: name of outputfile, using @a, @t, and @r to stand for
-     analysis, topology, and rank, respectively
-    :param defcolors: user-specified colors, None for defaults
-    :param rank: draw best (rank=1), or second best, or ...
-    :param nmax: maximum SRs to draw (6 by default)
-    :param show: show plot in the terminal (kitty only)
-    :param validationPlot: if given, use its axes description on the plot
+    The parameters are given as a (possibly incomplete) dictionary of
+    the keys of plotDefaults; missing entries are filled in with the
+    defaults found there.
+
+    :param params: dictionary of parameters, a subset of the keys of
+     plotDefaults: 'dbpath' (path to database), 'analysis' (analysis to
+     consider), 'validationfiles' (T*.py files, comma separated),
+     'max_x' (upper bound on the x axis, None for the range in the ini
+     file), 'max_y' (upper bound on the y axis, None for the range in
+     the ini file), 'outputfile' (name of outputfile, using @a, @t, and
+     @r to stand for analysis, topology, and rank, respectively),
+     'defcolors' (user-specified colors, None for defaults), 'rank'
+     (draw best (rank=1), or second best, or ...), 'nmax' (maximum SRs
+     to draw, 6 by default), 'show' (show plot in the terminal, kitty
+     only), 'validationPlot' (if given, use its axes description on the
+     plot)
     :returns: the name of the file written, or None if nothing was plotted
     """
+    params = _completeParams ( params )
+    dbpath : str = params["dbpath"]
+    analysis : str = params["analysis"]
+    validationfiles : str = params["validationfiles"]
+    max_x : Optional[float] = params["max_x"]
+    max_y : Optional[float] = params["max_y"]
+    outputfile : str = params["outputfile"]
+    defcolors : Union[None,list,str] = params["defcolors"]
+    rank : int = params["rank"]
+    nmax : int = params["nmax"]
+    show : bool = params["show"]
+    validationPlot : Optional[Any] = params["validationPlot"]
     plt.clf()
     content = fetchContent ( validationfiles, dbpath, analysis )
     if content is None:
@@ -381,9 +437,12 @@ def plot( dbpath : str, analysis : str, validationfiles : str,
     fname = _outputFileName ( outputfile, analysis, txnames, rank )
     _print ( f"saving to {YELLOW}{fname}{RESET}" )
     metadata = pngMetaInfo()
-    plt.savefig ( fname, metadata = metadata )
+    dpi = 300
+    plt.savefig ( fname, dpi = dpi, metadata = metadata )
     if show:
-        plt.kittyPlot()
+        from validationHelpers import showPlot
+        showPlot ( fname )
+        # plt.kittyPlot()
     plt.clf()
     return fname
 
@@ -435,32 +494,32 @@ def main() -> None:
     argparser = argparse.ArgumentParser(
             description = "plot of best (expected) signal region per point" )
     argparser.add_argument ( "-d", "--dbpath",
-            help="path to database [../../smodels-database/]",
-            type=str, default="../../smodels-database/" )
+            help=f"path to database [{plotDefaults['dbpath']}]",
+            type=str, default=plotDefaults["dbpath"] )
     argparser.add_argument ( "-x", "--max_x",
             help="upper bound on x axis [None]",
-            type=float, default=None )
+            type=float, default=plotDefaults["max_x"] )
     argparser.add_argument ( "-y", "--max_y",
             help="upper bound on y axis [None]",
-            type=float, default=None )
+            type=float, default=plotDefaults["max_y"] )
     argparser.add_argument ( "-r", "--rank",
-            help="which rank (one-indexed) to draw, e.g. leading signal region, or second, or ... [1]",
-            type=int, default=1 )
+            help=f"which rank (one-indexed) to draw, e.g. leading signal region, or second, or ... [{plotDefaults['rank']}]",
+            type=int, default=plotDefaults["rank"] )
     argparser.add_argument ( "-n", "--nmax",
-            help="maximum numbers of SRs [6]",
-            type=int, default=6 )
+            help=f"maximum numbers of SRs [{plotDefaults['nmax']}]",
+            type=int, default=plotDefaults["nmax"] )
     argparser.add_argument ( "-a", "--analysis",
-            help="analysis name, like the directory name [CMS-SUS-16-050-eff]",
-            type=str, default="CMS-SUS-16-050-eff" )
+            help=f"analysis name, like the directory name [{plotDefaults['analysis']}]",
+            type=str, default=plotDefaults["analysis"] )
     argparser.add_argument ( "-C", "--colors",
             help="specify colors, as string with commas, e.g. 'r,g,b' [None]",
-            type=str, default=None )
+            type=str, default=plotDefaults["defcolors"] )
     argparser.add_argument ( "-v", "--validationfiles",
-            help="validation file(s), comma separated within string [T2tt_2EqMassAx_EqMassBy.py]",
-            type=str, default="T2tt_2EqMassAx_EqMassBy.py" )
+            help=f"validation file(s), comma separated within string [{plotDefaults['validationfiles']}]",
+            type=str, default=plotDefaults["validationfiles"] )
     argparser.add_argument ( "-o", "--outputfile",
-            help="output file, replacing @a and @t with analysis and topo name [bestSR_@a_@t.png]",
-            type=str, default="./@rSR_@a_@t.png" )
+            help=f"output file, replacing @a and @t with analysis and topo name [{plotDefaults['outputfile']}]",
+            type=str, default=plotDefaults["outputfile"] )
     argparser.add_argument ( "-D", "--default", action="store_true",
             help="default run on arguments. currently set to be the exo 13 006 plots" )
     argparser.add_argument ( "-s", "--show", action="store_true",
@@ -482,16 +541,23 @@ def main() -> None:
         for ana in analyses:
             for valfile in valfiles:
                 print ( f"[plotBestSRs:default] now drawing {ana}:{valfile}" )
-                fname = plot ( args.dbpath, ana, valfile, args.max_x,
-                               args.max_y, args.outputfile, args.colors,
-                               rank = args.rank, nmax = args.nmax,
-                               show = args.show )
+                fname = plot ( { "dbpath": args.dbpath, "analysis": ana,
+                                 "validationfiles": valfile,
+                                 "max_x": args.max_x, "max_y": args.max_y,
+                                 "outputfile": args.outputfile,
+                                 "defcolors": args.colors,
+                                 "rank": args.rank, "nmax": args.nmax,
+                                 "show": args.show } )
                 if args.copy:
                     _copyPlot ( fname )
     else:
-        fname = plot ( args.dbpath, args.analysis, args.validationfiles,
-                       args.max_x, args.max_y, args.outputfile, args.colors,
-                       rank = args.rank, nmax = args.nmax, show = args.show )
+        fname = plot ( { "dbpath": args.dbpath, "analysis": args.analysis,
+                         "validationfiles": args.validationfiles,
+                         "max_x": args.max_x, "max_y": args.max_y,
+                         "outputfile": args.outputfile,
+                         "defcolors": args.colors,
+                         "rank": args.rank, "nmax": args.nmax,
+                         "show": args.show } )
         if args.copy:
             _copyPlot ( fname )
     if args.copy:
