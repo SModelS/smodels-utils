@@ -808,7 +808,8 @@ def plotLlhds ( llhds, fits, uls, setup ):
         output = setup["output"]
     if setup["logy"]:
         plt.yscale ( "log" )
-    plt.kittyPlot( output )
+    from validationHelpers import showPlot
+    showPlot ( output )
     print ( f"{Cursor.UP()}[testAnalysisCombinations] saved to {output}" )
 
 def createLlhds ( tpreds, setup ):

@@ -7,23 +7,25 @@ import os
 import sys
 sys.path.insert(0,"../")
 from smodels_utils.helper.various import getPathName
-from validationHelpers import getValidationFileContent, shortTxName
+from validationHelpers import getValidationFileContent, shortTxName, showPlot
 
 class ValidationCombiner:
     def __init__ ( self, databasePath : str, anaId : str, txdicts : list,
-                         xrange, yrange ):
+                         xrange, yrange, show : bool = False ):
         """
         param txdicts: list of txnames to combine, e.g.
         [ "TChiWZ_2EqMassAx_EqMassBy_combined.py",
           "TChiWZoff_2EqMassAx_EqMassBy_combined.py" ]
         :param xrange: either None, or string, e.g. "[0,200]"
         :param yrange: either None, or string, e.g. "[0,200]"
+        :param show: if true, show the plot in the terminal
         """
         self.databasePath = databasePath
         self.xrange = eval(str(xrange))
         self.yrange = eval(str(yrange))
         self.anaId = anaId
         self.txdicts = txdicts
+        self.show = show
         self.getValNames()
         self.greet()
         self.read()
@@ -165,8 +167,9 @@ class ValidationCombiner:
         from smodels_utils.helper.various import pngMetaInfo
         metadata = pngMetaInfo()
         plt.savefig ( fname, metadata = metadata )
-        plt.kittyPlot()
         print ( f"[combineValidation] saving to {fname}" )
+        if self.show:
+            showPlot ( fname )
 
     def greet ( self ):
         print (f"[ValidationCombiner] combining {self.anaId}, {self.databasePath}:")
@@ -200,7 +203,9 @@ if __name__ == "__main__":
     ap.add_argument('-v', '--validationfiles',
             help='validation files, comma separated [TChiWZoff_2EqMassAx_EqMassBy.py, TChiWZ_2EqMassAx_EqMassBy.py]',
             type=str, default='TChiWW_x_y_combined.py')
+    ap.add_argument('-s', '--show', action="store_true",
+            help='show plot in terminal' )
 
     args = ap.parse_args()
-    plotter = ValidationCombiner ( args.database, args.analysisId, 
-            args.validationfiles, args.xrange, args.yrange )
+    plotter = ValidationCombiner ( args.database, args.analysisId,
+            args.validationfiles, args.xrange, args.yrange, show = args.show )

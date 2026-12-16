@@ -78,7 +78,10 @@ def addLogoToPng ( filename : str, logo : str|None = None,
     y -= y_offset
     layer.paste(mark, (0, y) )
     #Merge original image and layer and save
-    tmpF = tempfile.mktemp(suffix=".png",dir="./")
+    tmpdir = os.path.dirname ( os.path.abspath ( filename ) )
+    ## tempfile has to live in the same directory as <filename>, so the
+    ## rename below cannot fail across devices
+    tmpF = tempfile.mktemp(suffix=".png", dir=tmpdir)
     # Save PNG metadata
     from PIL.PngImagePlugin import PngInfo
     pnginfo = PngInfo()
@@ -140,7 +143,10 @@ def addLogoToPdf ( filename : str, logo : str|None = None,
         # add page from input file to output document
         output_file.addPage(input_page)
     # finally, write "output" to document-output.pdf
-    tempF = tempfile.mktemp(suffix=".pdf", dir="./")
+    tmpdir = os.path.dirname ( os.path.abspath ( filename ) )
+    ## tempfile has to live in the same directory as <filename>, so the
+    ## rename below cannot fail across devices
+    tempF = tempfile.mktemp(suffix=".pdf", dir=tmpdir)
     with open( tempF, "wb") as outputStream:
         output_file.write(outputStream)
     try:

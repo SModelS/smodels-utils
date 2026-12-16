@@ -11,7 +11,7 @@
 #logger = logging.getLogger(__name__)
 
 from smodels_utils.helper.various import getValidationDataPathName
-from validation.validationHelpers import getValidationFileContent
+from validation.validationHelpers import getValidationFileContent, showPlot
 from smodels_utils.plotting import mpkitty as plt
 
 def retrievePoints ( data : list )-> dict:
@@ -44,8 +44,11 @@ def retrievePoints ( data : list )-> dict:
         points[point["axes"]["x"]] = p
     return points
 
-def plot ( args : dict, points1 : list, points2 : list ):
-    """ given all arguments, and the points: plot! """
+def plot ( args : dict, points1 : list, points2 : list ) -> str:
+    """ given all arguments, and the points: plot!
+
+    :returns: the name of the file written
+    """
     xlabel, ylabel = args["xlabel"], args["ylabel"]
     if xlabel in [  None, "" ]:
         xlabel = "x [GeV]"
@@ -87,6 +90,7 @@ def plot ( args : dict, points1 : list, points2 : list ):
     from smodels_utils.helper.various import pngMetaInfo
     metadata = pngMetaInfo()
     plt.savefig ( filename, metadata = metadata )
+    return filename
 
 def draw ( args : dict ):
     """ draw, with arguments given as a dictionary """
@@ -100,9 +104,9 @@ def draw ( args : dict ):
     data2 = content2["data"]
     points1 = retrievePoints ( data1 )
     points2 = retrievePoints ( data2 )
-    plot ( args, points1, points2 )
+    filename = plot ( args, points1, points2 )
     if args["show"]:
-        plt.kittyPlot()
+        showPlot ( filename )
 
 def main():
     import argparse

@@ -79,7 +79,8 @@ def plot ( chi2v2, chi2v1, setup ):
     plt.title ( rf"$\Delta\chi^2$, {slhafile}" )
     plt.ylabel ( r"$\Delta\chi^2$")
     plt.xlabel ( r"signal strength $\mu$")
-    plt.kittyPlot ( f"chi2_{slhafile}.png" )
+    from validationHelpers import showPlot
+    showPlot ( f"chi2_{slhafile}.png" )
 
 def getSetup( i=1 ):
     bills = {}

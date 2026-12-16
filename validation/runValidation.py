@@ -44,7 +44,7 @@ filterSLHAStuff()
 from smodels.base.smodelsLogging import logger
 from smodels.base.physicsUnits import TeV
 from validationHelpers import getAxisType, compareTwoAxes, axisV2ToV3, \
-        intifyAxesTitle
+        intifyAxesTitle, prettyAxes
 from smodels_utils.helper.terminalcolors import *
 
 try:
@@ -490,6 +490,31 @@ def _ratioPlotCommand ( sdbpath : str, ana1 : str, valfile1 : str,
         cmd += f" --comment '{options['comment']}'"
     return cmd
 
+def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
+        output : str, rank : int, nmax : int, validationPlot,
+        logo : bool = False ) -> str:
+    """ assemble a plotBestSRs.py command line, that reproduces the
+    bestSR plot pixel by pixel
+    :param dbpath: path to the database
+    :param ana: analysis name
+    :param valfile: validation file name
+    :param output: the output file name
+    :param rank: the rank of the SR to draw
+    :param nmax: maximum number of SRs to draw
+    :param validationPlot: the validation plot, its axes description is
+     handed over via --axesLabel, so that the CLI-drawn plot is
+     pixel-equivalent to the one runValidation produces
+    :param logo: if true, hand over -l, so that the CLI-drawn plot also
+     carries the SModelS logo
+    :returns: the command line, as a string
+    """
+    cmd = f"./plotBestSRs.py -d {dbpath} -a {ana} -v {valfile} -o {shlex.quote ( output )} -r {rank} -n {nmax}"
+    if validationPlot != None:
+        cmd += f" --axesLabel {shlex.quote ( prettyAxes ( validationPlot ) )}"
+    if logo:
+        cmd += " -l"
+    return cmd
+
 def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
         opts : dict, datafile : str, axis ) -> bool:
     """ check if we should plot a ratio plot. plot, if we should
@@ -627,10 +652,16 @@ def checkForBestSRPlots ( expRes, txname : str, ax, db, combine : bool,
     saxes = _sanitizeAxisName ( axis )
     output = f"{os.path.dirname(datafile)}/bestSR_{txname}_{saxes}.png"
     logger.info ( f"saving bestSR plot to {YELLOW}{output}{RESET}" )
+    logo = opts.get ( "addLogo", False )
+    sdbpath = _shortenHomePath ( dbpath )
+    cmd = _bestSRPlotCommand ( sdbpath, ana, valfile, output, rank, nmax,
+            validationPlot, logo = logo )
+    print ( f"[runValidation] {cmd}" )
     from plotBestSRs import plot
     plot( { "dbpath": dbpath, "analysis": ana, "validationfiles": valfile,
             "outputfile": output, "rank": rank, "nmax": nmax,
-            "show": opts["show"], "validationPlot": validationPlot } )
+            "show": opts["show"], "validationPlot": validationPlot,
+            "logo": logo } )
     return True
 
 def copyParfileToValidationDir ( parfile : Optional[str], expRes,
@@ -1164,7 +1195,7 @@ if __name__ == "__main__":
                 "limitsOnXSecs" : True, # 1d plots only, plot ul, not r
                 "ratioPlots": True, ## create ratioplots if possible
                 "bestSRPlots": True, ## create best SR plots if meaningful
-                "addLogo": True, ## add SModelS logo to 1D plots (and reproduce command)
+                "addLogo": True, ## add SModelS logo to 1D and bestSR plots (and reproduce commands)
                 # "" and "sabine" are known
                 # style "sabine": SR label "pyhf combining 2 SRs" gets moved to
                 # top left corner of temperature p lot in pretty print

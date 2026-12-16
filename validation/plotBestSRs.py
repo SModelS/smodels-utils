@@ -22,6 +22,7 @@ from validation.validationHelpers import getValidationFileContent, shortTxName, 
        mergeExclusionLines, mergeValidationData, widthOfStableParticles, \
        prettyAxes, intifyAxesTitle
 from plottingFuncs import getAxisRange, filterWithinRanges
+from addLogoToPlots import addLogo
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -322,6 +323,11 @@ plotDefaults : Dict[str,Any] = {
     "show": False,
     ## if given, use its axes description on the plot
     "validationPlot": None,
+    ## description of the axes, printed in the top right corner; if
+    ## given, it overrides the one extracted from 'validationPlot'
+    "axesLabel": None,
+    ## if true, stamp the SModelS logo in the bottom left corner
+    "logo": False,
 }
 
 def _completeParams ( params : Optional[dict] ) -> dict:
@@ -360,7 +366,10 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
      (draw best (rank=1), or second best, or ...), 'nmax' (maximum SRs
      to draw, 6 by default), 'show' (show plot in the terminal, kitty
      only), 'validationPlot' (if given, use its axes description on the
-     plot)
+     plot), 'axesLabel' (description of the axes, printed in the top
+     right corner; if given, it overrides the one extracted from
+     'validationPlot'), 'logo' (if true, stamp the SModelS logo in the
+     bottom left corner)
     :returns: the name of the file written, or None if nothing was plotted
     """
     params = _completeParams ( params )
@@ -375,6 +384,8 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
     nmax : int = params["nmax"]
     show : bool = params["show"]
     validationPlot : Optional[Any] = params["validationPlot"]
+    axesLabel : Optional[str] = params["axesLabel"]
+    logo : bool = params["logo"]
     plt.clf()
     content = fetchContent ( validationfiles, dbpath, analysis )
     if content is None:
@@ -425,7 +436,9 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
         ttl = f"{rankDescription ( rank )} best SR"
     ananame = analysis.replace("-eff","")
     axis = "???"
-    if validationPlot != None:
+    if axesLabel != None:
+        axis = axesLabel
+    elif validationPlot != None:
         axis = prettyAxes ( validationPlot )
     fig = plt.gcf()
     plt.text(.95,.975,axis,transform=fig.transFigure, fontsize=9,
@@ -439,6 +452,8 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
     metadata = pngMetaInfo()
     dpi = 300
     plt.savefig ( fname, dpi = dpi, metadata = metadata )
+    if logo:
+        addLogo ( fname, dpi = dpi )
     if show:
         from validationHelpers import showPlot
         showPlot ( fname )
@@ -520,6 +535,11 @@ def main() -> None:
     argparser.add_argument ( "-o", "--outputfile",
             help=f"output file, replacing @a and @t with analysis and topo name [{plotDefaults['outputfile']}]",
             type=str, default=plotDefaults["outputfile"] )
+    argparser.add_argument ( "-A", "--axesLabel",
+            help="description of the axes, printed in the top right corner; overrides the one from the validation plot [None]",
+            type=str, default=plotDefaults["axesLabel"] )
+    argparser.add_argument ( "-l", "--logo", action="store_true",
+            help=f"stamp the SModelS logo in the bottom left corner of the plot [{plotDefaults['logo']}]" )
     argparser.add_argument ( "-D", "--default", action="store_true",
             help="default run on arguments. currently set to be the exo 13 006 plots" )
     argparser.add_argument ( "-s", "--show", action="store_true",
@@ -547,7 +567,9 @@ def main() -> None:
                                  "outputfile": args.outputfile,
                                  "defcolors": args.colors,
                                  "rank": args.rank, "nmax": args.nmax,
-                                 "show": args.show } )
+                                 "show": args.show,
+                                 "axesLabel": args.axesLabel,
+                                 "logo": args.logo } )
                 if args.copy:
                     _copyPlot ( fname )
     else:
@@ -557,7 +579,9 @@ def main() -> None:
                          "outputfile": args.outputfile,
                          "defcolors": args.colors,
                          "rank": args.rank, "nmax": args.nmax,
-                         "show": args.show } )
+                         "show": args.show,
+                         "axesLabel": args.axesLabel,
+                         "logo": args.logo } )
         if args.copy:
             _copyPlot ( fname )
     if args.copy:
