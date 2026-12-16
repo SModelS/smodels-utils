@@ -23,7 +23,8 @@ except ImportError:
     from backwardCompatibility import rescaleWidth
 import os, time, sys, copy, tarfile, tempfile, random, glob, shutil
 from validationHelpers import getDefaultModel, showPlot, \
-         streamlineValidationData, equal_dicts
+         streamlineValidationData, equal_dicts, intifyAxesTitle, \
+         intifyAxesValues
 from smodels.matching import modelTester
 from validationHelpers import point_in_hull
 from plottingFuncs import getExclusionCurvesFor
@@ -505,8 +506,10 @@ class ValidationObjsBase():
 
         filename = filename.replace(f"{self.expRes.globalInfo.id}_","")
         filename = os.path.join(validationDir,filename)
-        filename = filename.replace("*","").replace(",","").replace("(","").replace(")","").replace("0.0","0").replace("1.0","1").replace("._","_")
-        filename = filename.replace(".0_","_")
+        filename = filename.replace("*","")
+        ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+        filename = intifyAxesTitle ( filename )
+        filename = filename.replace("._","_")
         return filename
 
     def getSLHAdir(self) -> str:
@@ -593,7 +596,7 @@ class ValidationObjsBase():
     def savefig ( self, filename : str, add_logo : bool = False ) -> None:
         """ save the figure, never mind if root or matplotlib """
         dpi = 300
-        y_offset = -145
+        y_offset = 0 ## the logo is bottom-anchored by default
         self.pprint ( f"saving to {YELLOW}{filename}{RESET}" )
         if hasattr ( self.plot, "Print" ):
             self.plot.Print(filename)
@@ -1425,8 +1428,14 @@ class ValidationObjsBase():
         f = open(datafile,'w')
         # make sure that axes dictionaries are sorted lexicographically by key
         for point in self.data:
-            if isinstance ( point, dict ) and isinstance ( point.get("axes"), dict ):
-                point["axes"] = sortAxesKeys ( point["axes"] )
+            if not isinstance ( point, dict ):
+                continue
+            axes = point.get("axes")
+            if isinstance ( axes, dict ):
+                ## render integer-valued masses as integers, e.g. 695.0 -> 695
+                point["axes"] = sortAxesKeys ( intifyAxesValues ( axes ) )
+            elif isinstance ( axes, list ):
+                point["axes"] = intifyAxesValues ( axes )
         dataStr = streamlineValidationData ( self.data )
         f.write(f"validationData = {dataStr}\n")
         from smodels import installation

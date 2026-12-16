@@ -15,8 +15,8 @@ import subprocess
 import time
 import warnings
 
-from smodels_utils.plotting import mpkitty as plt
 import matplotlib
+import matplotlib.pyplot as plt
 import numpy
 from scipy.interpolate import griddata
 from scipy.spatial import QhullError
@@ -26,7 +26,7 @@ from smodels_utils.helper.terminalcolors import *
 from smodels_utils.helper.various import getValidationDataPathName
 from validation.plottingFuncs import convertNewAxes
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
-       mergeValidationData
+       mergeValidationData, intifyAxesTitle
 import validationHelpers
 from validationHelpers import getAxisType, axisV2ToV3
 
@@ -738,7 +738,7 @@ def draw ( options : dict ) -> None:
         _plotOutlinedLine ( px, E["y"], "grey", label )
         label=""
 
-    figname = f'{analysis.replace( options["folder1"],"ratio" )}_{topo}_{validationHelpers.getNiceAxes(axes)}.png'
+    figname = f'{analysis.replace( options["folder1"],"ratio" )}_{topo}_{intifyAxesTitle ( validationHelpers.getNiceAxes ( axes ) )}.png'
     output = options["output"]
     if output != None:
         figname = output.replace("@t", topo ).replace("@a1", anaId ).replace("@a2", anaId2 )

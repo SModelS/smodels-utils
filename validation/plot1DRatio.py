@@ -12,7 +12,7 @@
 
 from smodels_utils.helper.various import getValidationDataPathName
 from validation.validationHelpers import getValidationFileContent, showPlot
-from smodels_utils.plotting import mpkitty as plt
+import matplotlib.pyplot as plt
 
 def retrievePoints ( data : list )-> dict:
     """ given the data from the python validation dictionary, 

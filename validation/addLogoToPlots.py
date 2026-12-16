@@ -22,7 +22,8 @@ def addLogo( filename : str, logo : Union[str,None] = None,
     :param filename: path to the original plot (pdf or png)
     :param logo: path to the logo png image. If None, use default.
     :param dpi: plot is at that dpi
-    :param y_offset: specify an optional offset in y
+    :param y_offset: move the logo up, away from the bottom of the plot,
+    by this many pixels
     """
     if not os.path.exists (filename ):
         print ( f"[addLogoToPlots] error cannot add watermark to non-existing file {filename}" )
@@ -36,11 +37,13 @@ def addLogo( filename : str, logo : Union[str,None] = None,
 
 def addLogoToPng ( filename : str, logo : str|None = None,
                    dpi : int|None = None, y_offset : float = 0 ) -> bool:
-    """ slap our logo onto a png file
+    """ slap our logo onto a png file, in the bottom left corner, flush
+    with the bottom of the plot
     :param filename: path to the original plot (pdf or png)
     :param logo: path to the logo png image. If None, use default.
     :param dpi: plot is at that dpi
-    :param y_offset: specify an optional offset in y
+    :param y_offset: move the logo up, away from the bottom of the plot,
+    by this many pixels
     
     :returns: true if succeeds
     """
@@ -67,14 +70,13 @@ def addLogoToPng ( filename : str, logo : str|None = None,
     
     #Create a new layer
     layer = Image.new('RGBA', im.size, (0,0,0,0))
-    #Copy logo to layer, 0,0 is upper left corner        
+    #Copy logo to layer, 0,0 is upper left corner, i.e. we paste the logo
+    # into the bottom left corner, flush with the bottom of the plot
     # layer.paste(mark, (500,0))
     # layer.paste(mark, (0, 505))
-    y =layer.size[1]
-    if y > 550:
-        y = y - 45*6
-    else:
-        y = y - 40*6
+    bottomMargin = 20
+    y = layer.size[1] - mark.size[1] - bottomMargin
+    ## y_offset moves the logo up, away from the bottom
     y -= y_offset
     layer.paste(mark, (0, y) )
     #Merge original image and layer and save

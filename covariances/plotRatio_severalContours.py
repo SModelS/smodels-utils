@@ -5,8 +5,8 @@ own upper limit computed from combining the efficiency maps. """
 
 import math, os, numpy, copy, sys, glob, ctypes
 import setPath
-from smodels_utils.plotting import mpkitty as plt
 import matplotlib
+import matplotlib.pyplot as plt
 import ROOT
 import time
 import logging

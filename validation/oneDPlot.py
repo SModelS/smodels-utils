@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from smodels_utils.helper.prettyDescriptions import prettyTxname
-from validationHelpers import prettyAxes
+from validationHelpers import prettyAxes, intifyAxesTitle
 from plottingFuncs import getAxisRange, getDatasetDescription, getFigureUrl
 
 logger = __import__("logging").getLogger(__name__)
@@ -824,6 +824,8 @@ def main(argv: list[str] | None = None) -> None:
     output = args.output
     if not output:
         base = os.path.splitext(os.path.basename(validation_file))[0]
+        ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+        base = intifyAxesTitle ( base )
         output = os.path.join(os.path.dirname(validation_file) or ".", f"{base}_1d.png")
 
     fig.tight_layout(rect=[0.0, 0.06, 0.98, 1.0])

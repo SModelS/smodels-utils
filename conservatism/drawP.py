@@ -217,7 +217,7 @@ def drawP ( args : dict ):
     add_logo = args["add_logo"]
     if add_logo:
         from validation.addLogoToPlots import addLogo
-        addLogo ( outfile, dpi = dpi, y_offset = -140 )
+        addLogo ( outfile, dpi = dpi )
     from smodels_utils.plotting.mpkitty import timg
     timg ( outfile )
 

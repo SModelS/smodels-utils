@@ -23,7 +23,7 @@ import unittest
 import numpy as np
 import os
 import time
-from smodels_utils.plotting import mpkitty as plt
+import matplotlib.pyplot as plt
 from covariances.cov_helpers import getSensibleMuRange, computeLlhdHisto, addJitter, withinMuRange, createLine
 
 dbpath = [ "../../smodels-database/" ]

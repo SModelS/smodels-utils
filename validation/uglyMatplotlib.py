@@ -20,7 +20,8 @@ from smodels_utils.helper.prettyDescriptions import prettyTxname
 from plottingFuncs import getGridPoints, yIsLog, getFigureUrl, \
          getDatasetDescription, getAxisRange, isWithinRange, \
          filterWithinRanges
-from validationHelpers import widthOfStableParticles, getAxisType, prettyAxes
+from validationHelpers import widthOfStableParticles, getAxisType, prettyAxes, \
+        intifyAxesTitle
 
 try:
     from smodels.theory.auxiliaryFunctions import unscaleWidth,rescaleWidth
@@ -281,7 +282,8 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     axes = prettyAxes(validationPlot)
     axes = axes.replace("*","")
     axes = axes.replace("0.5",".5")
-    axes = axes.replace("100.","100")
+    ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+    axes = intifyAxesTitle ( axes )
     axes = axes.replace("anyBSM","*")
     #axes = axes.replace("MET","$\\\\slash{E}_T}$" )
     title = validationPlot.expRes.globalInfo.id + " " \

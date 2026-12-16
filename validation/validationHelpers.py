@@ -120,6 +120,25 @@ def intifyAxesTitle ( title : str ) -> str:
     import re
     return re.sub ( r"(\d+)\.0+(?![\deE])(?!\.\d)", r"\1", str ( title ) )
 
+def intifyAxesValues ( axes : Union[dict,list] ) -> Union[dict,list]:
+    """ render integer-valued float masses in an axes dict or list as
+    integers, e.g. { 'x': 600.0, 'y': 695.0 } becomes
+    { 'x': 600, 'y': 695 }. This is the float-valued counterpart of
+    intifyAxesTitle: non-integer values like 0.5 or 6.582e-16, and
+    non-float values like the 'stable' placeholder, are kept as they are.
+
+    :returns: the axes with integer-valued masses as integers
+    """
+    def intify ( value ):
+        if isinstance ( value, float ) and value.is_integer ():
+            return int ( value )
+        return value
+    if isinstance ( axes, dict ):
+        return { k: intify ( v ) for k, v in axes.items() }
+    if isinstance ( axes, list ):
+        return [ intify ( v ) for v in axes ]
+    return axes
+
 def axisV2ToV3 ( axisv2 : str ) -> str:
     """ translate a v2 axis to v3 syntax """
     from sympy import var
@@ -190,7 +209,9 @@ def prettyAxesV3 ( axesStr : str ) -> str:
         for i in range(n,2*n):
             axesDict.pop(i)
     saxes = "_".join ( map ( str, axesDict.values() ) )
-    saxes =  saxes.replace("*","").replace(",","").replace("(","").replace(")","").replace("0.0","0").replace("1.0","1").replace("._","_")
+    saxes = saxes.replace("*","").replace(",","").replace("(","").replace(")","")
+    ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+    saxes = intifyAxesTitle ( saxes )
     saxes += " [GeV]"
     return saxes
 

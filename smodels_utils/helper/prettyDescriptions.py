@@ -1174,7 +1174,10 @@ def prettyAxesV3( txn : str, axes : Union[str,dict], dataMap : dict ) -> str:
     terms = []
     for k,v in cMap.items():
         term = f"{v}={k}"
-        term = term.replace("0.0","0")
+        ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+        ## (same method as validationHelpers.intifyAxesTitle)
+        import re
+        term = re.sub ( r"(\d+)\.0+(?![\deE])(?!\.\d)", r"\1", term )
         terms.append ( term )
     ret = ""
     for ctr,t in enumerate ( terms ):

@@ -1491,7 +1491,7 @@ class PaperPlot:
         add_logos = True
         if "addlogo" in self.specific_options:
             add_logos = self.specific_options["addlogo"]
-        logos_y_offset = -125
+        logos_y_offset = 0 ## the logo is bottom-anchored by default
         self._saveFigure ( outfile, dpi, add_logos, logos_y_offset )
         plt.clf()
         plt.rcdefaults()

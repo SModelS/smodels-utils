@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 from smodels.base.physicsUnits import fb, GeV, pb
 from smodels_utils.dataPreparation.massPlaneObjects import MassPlane
 from smodels_utils.helper.prettyDescriptions import prettyTxname
-from validationHelpers import prettyAxes
+from validationHelpers import prettyAxes, intifyAxesTitle
 import matplotlib.ticker as ticker
 from matplotlib.pyplot import contour
 from smodels_utils.helper.terminalcolors import *
@@ -930,7 +930,8 @@ def createPrettyPlot( validationPlot,silentMode : bool , options : dict,
     axStr = prettyAxes(validationPlot)
     axStr = axStr.replace("*","")
     axStr = axStr.replace("0.5",".5")
-    axStr = axStr.replace("100.","100")
+    ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+    axStr = intifyAxesTitle ( axStr )
     axStr = axStr.replace("anyBSM","*")
     plt.text(.978,.965,axStr,transform=fig.transFigure, fontsize=9,
                horizontalalignment="right" )

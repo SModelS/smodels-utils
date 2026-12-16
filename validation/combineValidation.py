@@ -7,7 +7,8 @@ import os
 import sys
 sys.path.insert(0,"../")
 from smodels_utils.helper.various import getPathName
-from validationHelpers import getValidationFileContent, shortTxName, showPlot
+from validationHelpers import getValidationFileContent, shortTxName, showPlot, \
+        intifyAxesTitle
 
 class ValidationCombiner:
     def __init__ ( self, databasePath : str, anaId : str, txdicts : list,
@@ -114,8 +115,7 @@ class ValidationCombiner:
         """
 
     def plot ( self ):
-        from smodels_utils.plotting import mpkitty as plt
-        # import matplotlib.pyplot as plt ## for non-kitty version
+        import matplotlib.pyplot as plt
         idNoEff= self.anaId.replace("-eff","")
         x, y, r, ex, ey, nx, ny = [], [], [], [], [], [], []
         for row in self.data:
@@ -164,6 +164,8 @@ class ValidationCombiner:
             axes = meta["axes"].replace(" ","")
         fname = f"combo_{idNoEff}_{self.txShort()}_{axes}.png"
         fname = fname.replace("[","").replace("]","").replace("*","").replace(",","")
+        ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+        fname = intifyAxesTitle ( fname )
         from smodels_utils.helper.various import pngMetaInfo
         metadata = pngMetaInfo()
         plt.savefig ( fname, metadata = metadata )

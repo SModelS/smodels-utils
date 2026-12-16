@@ -14,6 +14,7 @@ from smodels.particlesLoader import BSMList
 from smodels.share.models.SMparticles import SMList
 from validation.validationHelpers import retrieveValidationFile
 import numpy as np
+import matplotlib.pyplot as plt
 import sys
 
 def setup14021():
@@ -207,7 +208,6 @@ class Runner:
             else:
                 self.normalizeLlhds ( x )
         self.wiggle ( uls )
-        from smodels_utils.plotting import mpkitty as plt
         plt.plot ( mus, uls, label = "from limits, corr=0.6", c="r" )
         plt.plot ( mus, ul0s, label = "from limits, no corr", c="g" )
         plt.plot ( mus, ul20s, label = f"from limits, corr={mcorr:.1f}", c="b" )
