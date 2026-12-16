@@ -1,221 +1,254 @@
 #!/usr/bin/env python3
 
-""" simple plot of best signal region, should be turned into
-a full blown script """
+"""
+.. module:: plotBestSRs.py
+   :synopsis: plot of the best (expected) signal region per point.
+
+    For each point of the validation data, the signal region with the
+    highest signal strength is determined and drawn as a scatter plot,
+    with one color per signal region.
+"""
 
 from smodels_utils.plotting import mpkitty as plt
-#import matplotlib.pyplot as plt
-import copy, os, sys
+import glob, os, subprocess, sys, time
 import numpy
-import importlib
 import warnings
-import subprocess
-import time
-from matplotlib import colors as C
-from smodels_utils.helper.various import getPathName, getExclusionCurvesFor
+
+from smodels_utils.helper.various import getPathName, getExclusionCurvesFor, \
+        pngMetaInfo
 from smodels_utils.helper import prettyDescriptions
+from smodels_utils.helper.terminalcolors import *
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
        mergeExclusionLines, mergeValidationData, widthOfStableParticles, \
-       prettyAxes
-from typing import Union
+       prettyAxes, intifyAxesTitle
 from plottingFuncs import getAxisRange, filterWithinRanges
-from smodels_utils.helper.terminalcolors import *
+
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 __all__ = [ "plot" ]
-        
+
 warnings.simplefilter("ignore")
 
-def convertNewAxes ( newa ):
-    """ convert new types of axes (dictionary) to old (lists) """
-    if len(newa)==0:
+def _print ( msg : str ) -> None:
+    """ print a message, prefixed with the module label """
+    print ( f"[plotBestSRs] {msg}" )
+
+def convertNewAxes ( newa : Union[list,dict] ) -> Optional[list]:
+    """ convert new-style axes (a dict, e.g. { 'x': 600., 'y': 695. }) to
+    the old list representation, in inverted order, e.g. [ 695., 600. ]
+
+    :param newa: the axes, as a list or a dict with 'x', 'y', 'z' keys
+    :returns: the axes as an inverted list, None if not convertible
+    """
+    if len ( newa ) == 0:
         return None
-    axes = copy.deepcopy(newa)
-    if type(newa)==list:
-        return axes[::-1]
-    if type(newa)==dict and "x" in newa:
+    if isinstance ( newa, list ):
+        return list ( newa )[::-1]
+    if isinstance ( newa, dict ) and "x" in newa:
         axes = [ newa["x"] ]
-        if "y" in newa:
-            axes.append( newa["y"] )
-        if "z" in newa:
-            axes.append ( newa["z"] )
+        for key in ( "y", "z" ):
+            if key in newa:
+                axes.append ( newa[key] )
         return axes[::-1] ## invert
-    print ( f"[plotBestSRs] cannot convert axis {newa}" )
+    _print ( f"cannot convert axis {newa}" )
     return None
 
-def fetchContent ( validationfiles : str, dbpath : str, analysis : str ) -> dict: 
-    """ fetch and merge the contents of validation files
+def fetchContent ( validationfiles : str, dbpath : str,
+        analysis : str ) -> Optional[dict]:
+    """ fetch and merge the contents of the validation files
+
+    :param validationfiles: comma-separated list of validation file names
+    :param dbpath: path to the database
+    :param analysis: name of the analysis
+    :returns: dict with the keys "data", "line", "txnames", "axis", and
+              "options"; None if no sms path could be found
     """
-    vfiles = validationfiles.split(",")
-    lines = []
-    contents = []
-    txnames = []
+    lines, contents, txnames = [], [], []
     axisv = None
-    options = {}
-    for validationfile in vfiles:
+    options : Dict[str,str] = {}
+    smspath = getPathName ( dbpath, analysis, None )
+    if smspath is None:
+        _print ( "got no sms path: returning" )
+        return None
+    eljson = os.path.join ( smspath, "exclusion_lines.json" )
+    for validationfile in validationfiles.split ( "," ):
         if not "_" in validationfile:
             validationfile = f"{validationfile}_2EqMassAx_EqMassBy.py"
         if "_combined" in validationfile:
-            print ( f"[plotBestSRs] weird validationfile is {validationfile}, ie with 'combined' in the file name. You sure it is the right one?" )
+            _print ( f"weird validationfile is {validationfile}, ie with "
+                     f"'combined' in the file name. You sure it is the right one?" )
         ipath = getPathName ( dbpath, analysis, validationfile )
-        print ( f"[plotBestSRs] querying {ipath}" )
-        smspath = getPathName ( dbpath, analysis, None )
-        if smspath == None:
-            print ( f"[plotBestSRs] got no sms path: returning" )
-            return
-        p1 = validationfile.find("_")
+        _print ( f"querying {ipath}" )
+        p1 = validationfile.find ( "_" )
         topo = validationfile[:p1]
         txnames.append ( topo )
         content = getValidationFileContent ( ipath )
         contents.append ( content )
-        eljson = os.path.join ( smspath, "exclusion_lines.json" )
-        if "meta" in content and type(content["meta"]) == dict:
-            if "axes" in content["meta"]:
-                axisv = content["meta"]["axes"]
-                if os.path.exists ( eljson ):
-                    ll = getExclusionCurvesFor ( eljson, topo, content["meta"]["axes"] )
-                    if ll is not None:
-                        if topo in ll:
-                            lines.append (  ll[topo] )
-                        else:
-                            print ( f"[plotBestSRs] {topo} is not in lines? {ll}" )
-            if "style" in content["meta"]:
-                options["style"]=content["meta"]["style"]
+        meta = content.get ( "meta" )
+        if not isinstance ( meta, dict ):
+            continue
+        if "axes" in meta:
+            axisv = meta["axes"]
+            if os.path.exists ( eljson ):
+                ll = getExclusionCurvesFor ( eljson, topo, meta["axes"] )
+                if ll is not None:
+                    if topo in ll:
+                        lines.append ( ll[topo] )
+                    else:
+                        _print ( f"{topo} is not in lines? {ll}" )
+        if "style" in meta:
+            options["style"] = meta["style"]
+    merged = mergeValidationData ( contents )
+    return { "data": merged["data"], "line": mergeExclusionLines ( lines ),
+             "txnames": txnames, "axis": axisv, "options": options }
 
-    content = mergeValidationData ( contents )
-    data = content["data"]
-    line = mergeExclusionLines ( lines )
-    return { "data": data, "line": line, "txnames": txnames, "axis": axisv,
-             "options": options }
-
-def isWithinValue ( value, maxvalue ):
-    if maxvalue == None:
+def isWithinValue ( value : float, maxvalue : Optional[float] ) -> bool:
+    """ is <value> below the upper bound <maxvalue>? No bound means always
+    true; non-numeric values (e.g. the 'stable' placeholder) are not filtered """
+    if maxvalue is None:
         return True
-    if value <= maxvalue:
+    try:
+        return value <= maxvalue
+    except TypeError:
         return True
-    return False
 
-def getBestSRs ( data, max_x : Union[None,float], max_y : Union[None,float], 
-                 rank ) -> list:
+def getBestSRs ( data : List[dict], max_x : Optional[float],
+        max_y : Optional[float], rank : int ) -> List[dict]:
     """ get a list of dictionaries of signal regions, None for no result
-    :param rank: get best (rank=1), or second best or ....
+
+    :param data: the validation data points
+    :param max_x: upper bound on x, None for no bound
+    :param max_y: upper bound on y, None for no bound
+    :param rank: get best (rank=1), or second best, or ...
+    :returns: list of dicts with the keys "x", "y", and "SR"
     """
-    bestSRs = [] # a list of dictioanries of x,y,SR
+    bestSRs : List[dict] = [] # a list of dictionaries of x, y, SR
     skipped, err = 0, None # we also count the number of error points
 
     for point in data:
-        if "error" in point:
+        hasError = "error" in point
+        if hasError:
             skipped += 1
             err = point["error"]
-            if "axes" in point and point["axes"] != None:
-                axes = convertNewAxes ( point["axes"] )
-                if axes == None:
-                    continue
-                if not isWithinValue ( axes[1], max_x ):
-                    continue
-                if not isWithinValue ( axes[0], max_y ):
-                    continue
-                bestSRs.append ( { "x": axes[1], "y": axes[0], "SR": None } )
+        axes = convertNewAxes ( point.get ( "axes" ) ) \
+               if point.get ( "axes" ) is not None else None
+        if axes is None:
             continue
-        axes = convertNewAxes ( point["axes"] )
-        if max_x != None and axes[1]>max_x:
+        if not isWithinValue ( axes[1], max_x ) or \
+                not isWithinValue ( axes[0], max_y ):
             continue
-        if max_y != None and axes[0]>max_y:
+        if hasError:
+            ## an error point still marks the coordinate, but has no result
+            bestSRs.append ( { "x": axes[1], "y": axes[0], "SR": None } )
             continue
         ds = point["dataset"]
         if rank == 0:
-            print ( f"[plotBestSRs] you specified a rank of zero. The rank is one-indexed, did you mean rank=1?" )
+            _print ( "you specified a rank of zero. The rank is one-indexed, "
+                     "did you mean rank=1?" )
             sys.exit()
         if "StatModel" in point:
             # seems like we are in a combination
-            bestSRs.append ( { "x": axes[1], "y": axes[0], "SR": point["StatModel"] } )
-        else:
-            if rank > 1:
-                if not "leadingDSes" in point:
-                    # print ( f"[plotBestSRs] you asked for higher ranks but no leadingDSes were found in validation file. Did you maybe provide the combined or the UL dictionary file (I need the effmap one)?")
-                    continue
-                if len(point["leadingDSes"]) < rank:
-                    print ( f"[plotBestSRs] you want to plot the {rank}th entry, but we only have {len(point['leadingDSes'])} entries. Consider cranking up keepTopNSRs in the validation ini file and rerun validation." )
-                ds = point["leadingDSes"][rank-1][1]
-            if axes != None:
-                bestSRs.append ( { "x": axes[1], "y": axes[0], "SR": ds } )
+            bestSRs.append ( { "x": axes[1], "y": axes[0],
+                               "SR": point["StatModel"] } )
+            continue
+        if rank > 1:
+            if not "leadingDSes" in point:
+                continue
+            if len ( point["leadingDSes"] ) < rank:
+                _print ( f"you want to plot the {rank}th entry, but we only "
+                         f"have {len(point['leadingDSes'])} entries. Consider "
+                         f"cranking up keepTopNSRs in the validation ini file "
+                         f"and rerun validation." )
+            ds = point["leadingDSes"][rank-1][1]
+        bestSRs.append ( { "x": axes[1], "y": axes[0], "SR": ds } )
     if skipped > 0:
-        print ( f"[plotBestSRs] skipped {skipped}/{len(data)} points: {err}" )
+        _print ( f"skipped {skipped}/{len(data)} points: {err}" )
     return bestSRs
 
-def countSignalRegions ( bestSRs : dict ) -> dict:
-    """ count how often each signal region appears """
-    counts = {}
+def countSignalRegions ( bestSRs : Optional[List[dict]] ) -> dict:
+    """ count how often each signal region appears
+
+    :param bestSRs: list of dicts with the key "SR"
+    :returns: dictionary mapping the signal region names to their counts
+    """
+    counts : dict = {}
     if bestSRs is None:
         return counts
     for bestSR in bestSRs:
         srname = bestSR["SR"]
-        if not srname in counts:
-            counts[ srname ] = 0
-        counts[ srname ] += 1
+        counts[ srname ] = counts.get ( srname, 0 ) + 1
     return counts
 
-def getListOfColors ( defcolors : Union[None,list], nr : int ) -> list:
+def getListOfColors ( defcolors : Union[None,list,str], nr : int ) -> List[str]:
     """ get the list of colors we will be using.
-    :param defcolors: in case the user gave us a list of colors, use it
-    :param nr: the number of colors we will be needing
-    """
-    colors = []
-    if defcolors == None: # here are our defaults
-        colors = [ "r", "g", "b", "c", "m", "y" ] 
-        # "#ffa500", '#115f6a', "#A52A2A", "k" ]
-        colors += [ "navy", "teal", "maroon", "coral", "lime", "aqua" ]
-        colors += [ "indigo", "wheat" ]
-    else:
-        colors = defcolors
-        if type(defcolors)==str:
-            colors = defcolors.split(",")
-        for i,c in enumerate(colors):
-            colors[i]=c.replace("'","").replace('"','')
-    if len(colors) < nr:
-        colors += [ "k" ]*(nr-len(colors))
-    colors = colors[:nr]
-    return colors
 
-def getListOfSignalRegions ( srcounts : dict, nmax : int ) -> list:
-    """ get the ordered list signal regions we actually wish to plot, i.e.
-        the <nmax> most prominent ones """
-    regions = []
-    invertedSRCounts = {} # a dictionary of signal regions with n_occurenses as keys
-    for k,v in srcounts.items():
-        if k is None:
+    :param defcolors: user-specified colors, as list or comma-separated
+                      string; None for our defaults
+    :param nr: the number of colors we will be needing
+    :returns: list of <nr> color names
+    """
+    colors : List[str] = []
+    if defcolors is None: # here are our defaults
+        colors = [ "r", "g", "b", "c", "m", "y",
+                   "navy", "teal", "maroon", "coral", "lime", "aqua",
+                   "indigo", "wheat" ]
+    else:
+        colors = defcolors.split ( "," ) if isinstance ( defcolors, str ) \
+                 else list ( defcolors )
+        colors = [ c.replace ( "'", "" ).replace ( '"', "" ) for c in colors ]
+    if len ( colors ) < nr:
+        colors += [ "k" ] * ( nr - len ( colors ) )
+    return colors[:nr]
+
+def getListOfSignalRegions ( srcounts : dict, nmax : int ) -> List[str]:
+    """ get the ordered list of signal regions we actually wish to plot, i.e.
+        the <nmax> most prominent ones
+
+    :param srcounts: dictionary mapping the signal regions to their counts
+    :param nmax: maximum number of signal regions to return
+    :returns: list of the <nmax> most frequent signal regions
+    """
+    inverted : dict = {} # a dictionary of counts, with signal regions as values
+    for srname, count in srcounts.items():
+        if srname is None:
             continue
-        if not v in invertedSRCounts:
-            invertedSRCounts[v]=[]
-        invertedSRCounts[v].append(k)
-    counts = list ( invertedSRCounts.keys() )
-    counts.sort( reverse = True )
-    for count in counts: ## go downwards
-        for sr in invertedSRCounts[count]: # go through SRs for the count
-            regions.append ( sr )
-            if len(regions) >= nmax:
-                return regions
+        inverted.setdefault ( count, [] ).append ( srname )
+    regions : List[str] = []
+    for count in sorted ( inverted.keys(), reverse = True ): ## go downwards
+        regions.extend ( inverted[count] )
+        if len ( regions ) >= nmax:
+            return regions[:nmax]
     return regions
-        
-def fetchPoints ( bestSRs : list, region : Union[str,None] ) -> tuple:
-    """ fetch the coordinates of the points that have region as the 
+
+def _stableToWidth ( y : Union[float,str] ) -> float:
+    """ map the 'stable' placeholder to the width we plot for stable particles """
+    if y == "stable":
+        return widthOfStableParticles
+    return y
+
+def fetchPoints ( bestSRs : Optional[List[dict]],
+        region : Optional[str] ) -> Tuple[list,list]:
+    """ fetch the coordinates of the points that have <region> as the
         best signal region.
+
+    :param bestSRs: list of dicts with the keys "x", "y", "SR"
+    :param region: the signal region to fetch, None for the no-result points
     :returns: tuple ( x_coordinates, y_coordinates )
     """
     xs, ys = [], [] # that will be the coordinates
     if bestSRs is None:
         return xs, ys
     for point in bestSRs:
-        if point["SR"]!=region:
+        if point["SR"] != region:
             continue
         xs.append ( point["x"] )
-        y = point["y"]
-        if type(y)==str and y=="stable":
-            y=widthOfStableParticles
-        ys.append ( y )
+        ys.append ( _stableToWidth ( point["y"] ) )
     return xs, ys
 
-def fetchAllOtherPoints ( bestSRs : list, regions : list ) -> tuple:
-    """ fetch the coordinates of all points *not* in regions
+def fetchAllOtherPoints ( bestSRs : Optional[List[dict]],
+        regions : List[str] ) -> Tuple[list,list]:
+    """ fetch the coordinates of all points *not* in <regions>
+
     :returns: tuple ( x_coordinates, y_coordinates )
     """
     xs, ys = [], [] # that will be the coordinates
@@ -225,99 +258,116 @@ def fetchAllOtherPoints ( bestSRs : list, regions : list ) -> tuple:
         if point["SR"] in regions or point["SR"] is None:
             continue
         xs.append ( point["x"] )
-        y = point["y"]
-        if y == "stable": 
-            y=1e-26
-        ys.append ( y )
+        ys.append ( _stableToWidth ( point["y"] ) )
     return xs, ys
 
-def plot( dbpath : str, analysis : str, validationfiles : str, 
-        max_x : Union[None,float], max_y : Union[None,float], 
-        outputfile : str, defcolors : Union[None,list], rank : int, nmax : int,
-        show : bool = False, validationPlot = None ):
-    """ plot.
+def _updateExtrema ( miny : float, maxy : float, ys : list ) -> Tuple[float,float]:
+    """ extend the y extrema by the values in <ys> """
+    return min ( ys + [ miny ] ), max ( ys + [ maxy ] )
+
+def _removeDuplicateLegendEntries () -> None:
+    """ drop all but the first occurrence of each legend entry, then draw
+    the legend """
+    handles, labels = plt.gca().get_legend_handles_labels()
+    i = 1
+    while i < len ( labels ):
+        if labels[i] in labels[:i]:
+            del ( labels[i] )
+            del ( handles[i] )
+        else:
+            i += 1
+    plt.legend ( handles, labels, loc = "upper left" )
+
+def rankDescription ( rank : int ) -> str:
+    """ describe a rank in words, e.g. 1 -> 'best', 2 -> 'second' """
+    if rank == 2:
+        return "second"
+    if rank == 3:
+        return "third"
+    if rank > 3:
+        return f"{rank}nth"
+    return "best"
+
+def _outputFileName ( outputfile : str, analysis : str, txnames : list,
+        rank : int ) -> str:
+    """ construct the output file name from the template, replacing @a
+    (analysis), @t (topology), and @r (rank); integer-valued masses in
+    the name are trimmed, e.g. '695.0' becomes '695' """
+    topo = shortTxName ( txnames )
+    fname = outputfile.replace ( "@a", analysis ).replace ( "@t", topo )
+    fname = fname.replace ( "@r", rankDescription ( rank ) )
+    return intifyAxesTitle ( fname )
+
+def plot( dbpath : str, analysis : str, validationfiles : str,
+        max_x : Optional[float], max_y : Optional[float],
+        outputfile : str, defcolors : Union[None,list,str], rank : int,
+        nmax : int, show : bool = False,
+        validationPlot : Optional[Any] = None ) -> Optional[str]:
+    """ plot the best signal region per validation point.
+
     :param dbpath: path to database
     :param analysis: analysis to consider
-    :param validationfiles: T*.py files
-    :param outputfile: name of outputfile, using @a and @t to stand for
-     analysis and topology, respectively
-    :param defcolors: user-specified colors
-    :param rank: draw best (rank=1), or second best or ....
+    :param validationfiles: T*.py files, comma separated
+    :param max_x: upper bound on the x axis, None for the range in the ini file
+    :param max_y: upper bound on the y axis, None for the range in the ini file
+    :param outputfile: name of outputfile, using @a, @t, and @r to stand for
+     analysis, topology, and rank, respectively
+    :param defcolors: user-specified colors, None for defaults
+    :param rank: draw best (rank=1), or second best, or ...
     :param nmax: maximum SRs to draw (6 by default)
     :param show: show plot in the terminal (kitty only)
+    :param validationPlot: if given, use its axes description on the plot
+    :returns: the name of the file written, or None if nothing was plotted
     """
     plt.clf()
     content = fetchContent ( validationfiles, dbpath, analysis )
     if content is None:
-        print ( f"[plotBestSRs] got no content: returning" )
+        _print ( "got no content: returning" )
         return None
-    xr = None
-    if max_x == None:
-        xr = getAxisRange ( content["options"], "xaxis" )
-    yr = None
-    if max_y == None:
-        yr = getAxisRange ( content["options"], "yaxis" )
+    xr = getAxisRange ( content["options"], "xaxis" ) if max_x is None else None
+    yr = getAxisRange ( content["options"], "yaxis" ) if max_y is None else None
     data, line = content["data"], content["line"]
-    txnames, axisv = content["txnames"], content["axis"]
+    txnames = content["txnames"]
     bestSRs = getBestSRs ( data, max_x, max_y, rank )
     srcounts = countSignalRegions ( bestSRs )
-    colors = getListOfColors ( defcolors, min(len(srcounts),nmax) )
+    colors = getListOfColors ( defcolors, min ( len ( srcounts ), nmax ) )
     regions = getListOfSignalRegions ( srcounts, nmax )
-    miny, maxy = float("inf"), -float("inf")
-    for i,color in enumerate ( colors ): ## lets do it!
-        # lets make the scatter plot for color #i
-        if i >= len(regions):
-            continue
-        region = regions[i] # thats the region we are interested in
+    miny, maxy = float ( "inf" ), -float ( "inf" )
+    for color, region in zip ( colors, regions ): ## lets do it!
+        # lets make the scatter plot for color #color
         xs, ys = fetchPoints ( bestSRs, region )
         xs, ys = filterWithinRanges ( { "x": xs, "y": ys }, xr, yr )
         plt.scatter ( xs, ys, s=25, c=[ color ]*len(xs), label=region )
-        miny, maxy = min ( ys + [ miny ] ), max ( ys + [ maxy ] )
+        miny, maxy = _updateExtrema ( miny, maxy, ys )
     if numpy.isinf ( maxy ):
-        print ( f"[plotBestSRs] we have no finite points??" )
-        return
+        _print ( "we have no finite points??" )
+        return None
     xs, ys = fetchAllOtherPoints ( bestSRs, regions )
     xs, ys = filterWithinRanges ( { "x": xs, "y": ys }, xr, yr )
-    miny, maxy = min ( ys + [ miny ] ), max ( ys + [ maxy ] )
+    miny, maxy = _updateExtrema ( miny, maxy, ys )
     if len(xs)>0:
         plt.scatter ( xs, ys, s=25, c=[ "k" ]*len(xs), label="others" )
-    # plot also the no results
+    # plot also the points with no result
     xs, ys = fetchPoints ( bestSRs, None )
     xs, ys = filterWithinRanges ( { "x": xs, "y": ys }, xr, yr )
     plt.scatter ( xs, ys, s=2, c=[ "grey" ]*len(xs), label="no result" )
-    miny, maxy = min ( ys + [ miny ] ), max ( ys + [ maxy ] )
+    miny, maxy = _updateExtrema ( miny, maxy, ys )
 
-    handles, labels = plt.gca().get_legend_handles_labels()
-    i =1
-    while i<len(labels):
-        if labels[i] in labels[:i]:
-            del(labels[i])
-            del(handles[i])
-        else:
-            i +=1
-    plt.legend(handles, labels, loc="upper left" )
+    _removeDuplicateLegendEntries()
     if line != None:
         plt.plot ( line["x"], line["y"], linewidth=3, color="white" )
         plt.plot ( line["x"], line["y"], linewidth=1, color="black" )
     plt.xlabel ( "x [GeV]" )
     plt.ylabel ( "y [GeV]" )
-    ax = plt.gca()
     if miny>1e-30 and maxy<1e-1:
         # the y axis seems to be widths
+        ax = plt.gca()
         ax.set_yscale('log')
         ax.set_ylim ( miny*.2, maxy*5. )
-        # plt.ylabel ( "$\Gamma$ [GeV]" )
-        # plt.xlabel ( "m [GeV]" )
     ttl = "Best Signal Region"
     if rank > 1:
-        sr = f"{rank}nth"
-        if rank == 2:
-            sr = "second"
-        if rank == 3:
-            sr = "third"
-        ttl = f"{sr} best SR"
+        ttl = f"{rankDescription ( rank )} best SR"
     ananame = analysis.replace("-eff","")
-    topo = txnames[0]
     axis = "???"
     if validationPlot != None:
         axis = prettyAxes ( validationPlot )
@@ -325,21 +375,11 @@ def plot( dbpath : str, analysis : str, validationfiles : str,
     plt.text(.95,.975,axis,transform=fig.transFigure, fontsize=9,
             horizontalalignment="right" )
     plt.title ( f"{ttl}, {ananame}" )
-    txStr = prettyDescriptions.prettyTxname ( topo, outputtype="latex" ).replace("*","^{*}" )
+    txStr = prettyDescriptions.prettyTxname ( txnames[0], outputtype="latex" ).replace("*","^{*}" )
     plt.text(.03,.975,txStr,transform=fig.transFigure, fontsize=9 )
-    topo = shortTxName ( txnames )
-    print ( f"[plotBestSRs] plotting {analysis} ({topo})" )
-    fname = outputfile.replace( "@a", analysis ).replace( "@t", topo )
-    srank = "best"
-    if rank == 2:
-        srank = "second"
-    if rank == 3:
-        srank = "third"
-    if rank > 3:
-        srank = f"{rank}nth"
-    fname = fname.replace ( "@r", srank )
-    print ( f"[plotBestSRs] saving to {YELLOW}{fname}{RESET}" )
-    from smodels_utils.helper.various import pngMetaInfo
+    _print ( f"plotting {analysis} ({shortTxName ( txnames )})" )
+    fname = _outputFileName ( outputfile, analysis, txnames, rank )
+    _print ( f"saving to {YELLOW}{fname}{RESET}" )
     metadata = pngMetaInfo()
     plt.savefig ( fname, metadata = metadata )
     if show:
@@ -347,43 +387,49 @@ def plot( dbpath : str, analysis : str, validationfiles : str,
     plt.clf()
     return fname
 
-def writeBestSRs( push = False ):
-    import glob
+def writeBestSRs ( push : bool = False ) -> None:
+    """ write the markdown page bestSRs.md, listing all bestSR plots
+
+    :param push: if true, also commit and push to smodels.github.io
+    """
     Dir = "../../smodels.github.io/plots/"
-    files = glob.glob( f"{Dir}bestSR*png" )
-    files.sort()
+    files = sorted ( glob.glob ( f"{Dir}bestSR*png" ) )
     topos = set()
     for f in files:
         p = f.rfind ( "_" )
         topos.add ( f[p+1:-4] )
-    # print ( topos )
     with open ( f"{Dir}bestSRs.md", "wt" ) as g:
         g.write ( "# plots of best expected signal regions\n" )
         g.write ( f"as of {time.asctime()}\n" )
         g.write ( "checkout also the [ratio plots](README.md)\n" )
-        tsorted = list(topos)
-        tsorted.sort() ## why???
-        for topo in tsorted:
+        for topo in sorted ( topos ):
             g.write ( f"\n## Topology: {topo}\n\n" )
             g.write ( "| andre | suchi |\n" )
             for f in files:
-                src = f.replace( Dir, "" )
+                src = f.replace ( Dir, "" )
                 if not topo in src:
                     continue
                 g.write ( f'| <img src="{src}" /> ' )
             g.write ( "|\n" )
     cmd = "cd ../../smodels.github.io/; git commit -am 'automated commit' ; git push"
-    o = ""
-    if push:
-        o = subprocess.getoutput ( cmd )
-    print ( f"[plotBestSRs] cmd {cmd}: {o}" )
+    o = subprocess.getoutput ( cmd ) if push else ""
+    _print ( f"cmd {cmd}: {o}" )
 
-if __name__ == "__main__":
-    """
+def _copyPlot ( fname : Optional[str] ) -> None:
+    """ copy the plot to the smodels.github.io plots folder """
+    if fname is None:
+        _print ( "got no file name, not copying" )
+        return
+    cmd = f"cp {fname} ../../smodels.github.io/plots/"
+    o = subprocess.getoutput ( cmd )
+    _print ( f"cmd {cmd}: {o}" )
+
+def main() -> None:
+    """ command line interface.
+
     .. code-block::
 
-    >>> ./plotBestSRs.py -d ../../smodels-database -a CMS-SUS-21-002-eff -v TChiWZ_2EqMassAx_EqMassBy.py -r 2
-
+        >>> ./plotBestSRs.py -d ../../smodels-database -a CMS-SUS-21-002-eff -v TChiWZ_2EqMassAx_EqMassBy.py -r 2
     """
     import argparse
     argparser = argparse.ArgumentParser(
@@ -424,26 +470,32 @@ if __name__ == "__main__":
     argparser.add_argument ( "-p", "--push", action="store_true",
             help="commit and push to smodels.github.io, as it appears in https://smodels.github.io/plots/" )
     args = argparser.parse_args()
-    if not args.default and not args.analysis.endswith("-eff") and not args.analysis.endswith("-ma5") and not args.analysis.endswith("-agg") and not args.analysis.endswith("-adl"):
-        print ( "[plotBestSRs] warning, analysis name does not end with -eff or some such, might be an error" )
+    if not args.default and not args.analysis.endswith ( ( "-eff", "-ma5", "-agg", "-adl" ) ):
+        _print ( "warning, analysis name does not end with -eff or some such, might be an error" )
     if args.default:
-        for a in [ "CMS-EXO-13-006-andre", "CMS-EXO-13-006-eff" ]:
-            for v in [ "THSCPM1b_2EqMassAx_EqWidthAy.py", "THSCPM3_2EqMassAx_EqMassBy**.py", "THSCPM4_*.py", "THSCPM5_2EqMassAx_EqMassBx-100_EqMassCy*.py", "THSCPM6_EqMassA__EqmassAx_EqmassBx-100_Eqma*.py", "THSCPM8_2EqMassAx*.py", "THSCPM2b_*.py" ]:
-                print ( f"[plotBestSRs:default] now drawing {a}:{v}" )
-                ipath = getPathName ( args.dbpath, a, v )
-                fname = plot( ipath, args.max_x, args.max_y, args.outputfile,
-                              rank = args.rank, nmax = args.nmax, show = args.show )
+        analyses = [ "CMS-EXO-13-006-andre", "CMS-EXO-13-006-eff" ]
+        valfiles = [ "THSCPM1b_2EqMassAx_EqWidthAy.py",
+                     "THSCPM3_2EqMassAx_EqMassBy**.py", "THSCPM4_*.py",
+                     "THSCPM5_2EqMassAx_EqMassBx-100_EqMassCy*.py",
+                     "THSCPM6_EqMassA__EqmassAx_EqmassBx-100_Eqma*.py",
+                     "THSCPM8_2EqMassAx*.py", "THSCPM2b_*.py" ]
+        for ana in analyses:
+            for valfile in valfiles:
+                print ( f"[plotBestSRs:default] now drawing {ana}:{valfile}" )
+                fname = plot ( args.dbpath, ana, valfile, args.max_x,
+                               args.max_y, args.outputfile, args.colors,
+                               rank = args.rank, nmax = args.nmax,
+                               show = args.show )
                 if args.copy:
-                    cmd = f"cp {fname} ../../smodels.github.io/plots/"
-                    o = subprocess.getoutput ( cmd )
-                    print ( f"[plotBestSRs] cmd {cmd}: {o}" )
+                    _copyPlot ( fname )
     else:
-        fname = plot( args.dbpath, args.analysis, args.validationfiles, 
-                      args.max_x, args.max_y, args.outputfile, args.colors,
-                      rank = args.rank, nmax = args.nmax, show=args.show )
+        fname = plot ( args.dbpath, args.analysis, args.validationfiles,
+                       args.max_x, args.max_y, args.outputfile, args.colors,
+                       rank = args.rank, nmax = args.nmax, show = args.show )
         if args.copy:
-            cmd = f"cp {fname} ../../smodels.github.io/plots/"
-            o = subprocess.getoutput ( cmd )
-            print ( f"[plotBestSRs] cmd {cmd}: {o}" )
+            _copyPlot ( fname )
     if args.copy:
-        writeBestSRs( args.push )
+        writeBestSRs ( args.push )
+
+if __name__ == "__main__":
+    main()

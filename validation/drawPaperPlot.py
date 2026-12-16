@@ -16,7 +16,8 @@ import numpy as np
 
 from smodels_utils.helper.prettyDescriptions import prettyDecay
 from smodels_utils.helper.terminalcolors import *
-from validationHelpers import getAxisType, prettyAxes, axisV2ToV3, getNiceAxes
+from validationHelpers import getAxisType, prettyAxes, axisV2ToV3, getNiceAxes, \
+        intifyAxesTitle
 
 from typing import Union, Optional, Tuple
 
@@ -75,22 +76,6 @@ def countRegionsOfType ( regions : list, regionType : str = "SR" ) -> int:
         elif regionType == "SR": # if no type is mentioned, its an SR
             ctr += 1
     return ctr
-
-def intifyAxesTitle ( title : str ) -> str:
-    """ render integer-valued floats in an axes title as integers, e.g.
-    '2400.0_x_y' becomes '2400_x_y' """
-    parts = []
-    for part in title.split ( "_" ):
-        try:
-            value = float ( part )
-        except ValueError:
-            parts.append ( part )
-            continue
-        if value.is_integer():
-            parts.append ( str ( int ( value ) ) )
-        else:
-            parts.append ( part )
-    return "_".join ( parts )
 
 def yvalsAreWidths ( y_label : str , x_vals : list, y_vals : list ) -> tuple:
     """ if y-axes are widths, convert accordingly

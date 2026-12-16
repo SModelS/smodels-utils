@@ -43,7 +43,8 @@ filterSLHAStuff()
 # __main__ block below are then simply no-ops.
 from smodels.base.smodelsLogging import logger
 from smodels.base.physicsUnits import TeV
-from validationHelpers import getAxisType, compareTwoAxes, axisV2ToV3
+from validationHelpers import getAxisType, compareTwoAxes, axisV2ToV3, \
+        intifyAxesTitle
 from smodels_utils.helper.terminalcolors import *
 
 try:
@@ -375,9 +376,9 @@ def _axisFileStem ( axis : str ) -> str:
             replace ( "/", "d" ).replace ( "*", "" )
 
 def _sanitizeAxisName ( axis : str ) -> str:
-    """ turn an axis description into a compact file-name friendly string """
-    return str ( axis ).replace ( '0.0', '0' ).replace ( '1.0', '1' ).\
-            replace ( '60.0', '60' ).replace ( '130.0', '130' )
+    """ turn an axis description into a compact file-name friendly string,
+    trimming integer-valued floats, e.g. '695.0' becomes '695' """
+    return intifyAxesTitle ( str ( axis ) )
 
 def _analysisFromDatafile ( dbpath : str, datafile : str ) -> str:
     """ extract the analysis name from the path of a validation data file """

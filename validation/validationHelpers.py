@@ -112,6 +112,14 @@ def getNiceAxes ( axes : str ) -> str:
     from smodels_utils.dataPreparation.graphMassPlaneObjects import GraphMassPlane
     return GraphMassPlane.getNiceAxes ( axes )
 
+def intifyAxesTitle ( title : str ) -> str:
+    """ render integer-valued floats in an axes title or file name as
+    integers, e.g. '2400.0_x_y' becomes '2400_x_y', and 'EqMassB695.0'
+    becomes 'EqMassB695'. Non-integer values like '0.5' or '6.582e-16'
+    are kept as they are. """
+    import re
+    return re.sub ( r"(\d+)\.0+(?![\deE])(?!\.\d)", r"\1", str ( title ) )
+
 def axisV2ToV3 ( axisv2 : str ) -> str:
     """ translate a v2 axis to v3 syntax """
     from sympy import var
