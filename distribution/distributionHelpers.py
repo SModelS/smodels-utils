@@ -60,20 +60,45 @@ def clearGlobalInfo( filename : str ):
              "susyProcess", "dataUrl", "validationTarball", "yrange",
              "bsmProcess", "resultType" ]
     skip.append ( "modelMeta" )
-    #skip.append( "prettyName" )
-    #skip.append( "validated" )
+    # skip.append( "prettyName" )
+    # skip.append( "validated" )
     # skip.append( "axes" )
     # skip.append( "figureUrl" )
-    for line in lines:
-        to_skip = False
+    def contentOf ( line : str ) -> str:
+        """ the line stripped of comments and trailing whitespace, i.e.
+            what smodels.experiment.expAuxiliaryFuncs.concatenateLines
+            operates on """
         p1 = line.find("#")
-        if p1 == 0:
-            to_skip = True
+        if p1 >= 0 and ( p1 == 0 or line[p1-1] != "\\" ):
+            line = line[:p1] # strip off comment
+        return line.rstrip()
+    skipping = False ## are we in the middle of skipping a multi-line entry?
+    endsWithContinue = False ## does the previous line end with "," or "\"?
+    for line in lines:
+        if line.find("#") == 0:
+            continue # full-line comments are dropped, but do not break up blocks
+        content = contentOf ( line )
+        if skipping:
+            if content == "":
+                continue # blank line, does not break up the block
+            ## followup lines of the entry we are skipping are those that
+            ## start with whitespace, tab, or "}", or that follow a line
+            ## ending with a comma or backslash -- the very definition of
+            ## a concatenation, cf.
+            ## smodels.experiment.expAuxiliaryFuncs.concatenateLines
+            if content.startswith((" ", "\t", "}")) or endsWithContinue:
+                endsWithContinue = content.endswith((",", "\\"))
+                continue
+            skipping = False
+        to_skip = False
         for s in skip:
             if line.find(s)==0:
                 to_skip = True
-        if not to_skip:
-            g.write( line )
+        if to_skip:
+            skipping = True
+            endsWithContinue = content.endswith((",", "\\"))
+            continue
+        g.write( line )
     g.close()
     cmd = f"cp {fname} {filename}"
     runCmd( cmd, prtMsg=False )
