@@ -440,6 +440,8 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
         axis = axesLabel
     elif validationPlot != None:
         axis = prettyAxes ( validationPlot )
+    ## render integer-valued masses as integers, e.g. '695.0' -> '695'
+    axis = intifyAxesTitle ( axis )
     fig = plt.gcf()
     plt.text(.95,.975,axis,transform=fig.transFigure, fontsize=9,
             horizontalalignment="right" )

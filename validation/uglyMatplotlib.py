@@ -226,6 +226,9 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     if logY:
         ax.set_yscale('log')
     fig = plt.gcf()
+    ## make room at the bottom for the smodels logo, the subtitle, and
+    ## the "points w/o results" line
+    fig.subplots_adjust ( bottom = 0.15 )
 
     base = []
     dx = .12 ## top, left
@@ -308,9 +311,10 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
             pass
     plt.xlabel ( xlabel )
     plt.ylabel ( ylabel )
-    ysubtitle = .95
-    ysubtitle = .02
-    plt.text(.04, ysubtitle, subtitle,fontsize=10, transform = fig.transFigure )
+    ## the subtitle sits right of the smodels logo, which spans about
+    ## a fifth of the figure width in the bottom left corner
+    ysubtitle = .03
+    plt.text(.21, ysubtitle, subtitle,fontsize=10, transform = fig.transFigure )
     #if figureUrl:
     plt.text ( .95, .95, axes, fontsize = 8, transform = fig.transFigure,
                horizontalalignment = "right" )
@@ -321,12 +325,10 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     if kfactor != None and abs ( kfactor - 1. ) > 1e-2:
         plt.text ( .93, .18, f"k-factor {kfactor:.2f}", c="gray",
                    fontsize = 10, rotation=90, transform = fig.transFigure )
+    ## bottom right, so it does not collide with the smodels logo,
+    ## which sits in the bottom left corner
     dxpnr = .95
     halign = "right"
-    if reverse: ## if reverse put this line at left of plot
-        dxpnr = .12
-        halign = "left"
-    # ypnr = 0.95
     ypnr = .03
     ### we write <number of error points> / <number of points in plane> [<number of points in tarball]
     plt.text ( dxpnr, ypnr, f"{nErrors}/{nPointsOnPlane} [{len(validationPlot.data)}] points w/o results",

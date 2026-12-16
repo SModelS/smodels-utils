@@ -12,9 +12,10 @@
 
 import logging
 import numpy as np
-from sympy import var, Eq, linsolve, solve, Float, Symbol, linear_eq_to_matrix
+from sympy import Eq, Float, Symbol, linsolve, linear_eq_to_matrix, solve
+from sympy.parsing.sympy_parser import parse_expr
 from smodels_utils.dataPreparation.dataHandlerObjects import ExclusionHandler
-from smodels_utils.dataPreparation.massPlaneObjectsBase import MassPlaneBase
+from smodels_utils.dataPreparation.massPlaneObjectsBase import MassPlaneBase, _evalAxes
 from smodels_utils.helper.various import round_to_n
 from typing import Dict, List, Optional, Union
 
@@ -24,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 class GraphMassPlane(MassPlaneBase):
     """
-    Holds all information related to one mass plane
-    a mass plane is defined by their axes.
+    Holds all information related to one mass plane, defined by a
+    parameters map (e.g. {0 : 'x', 1 : 'y', 2 : 'x', 3 : 'y'}).
     The variables defined in infoAttr are passed to the corresponding
     txname to be written in txname.txt
     """
@@ -34,36 +35,30 @@ class GraphMassPlane(MassPlaneBase):
     def getNiceAxes( cls, axesStr : Union[dict,str] ) -> Optional[str]:
         """
         Convert the axes definition format, e.g. {0 : 'x', 1 : 'y', 2 : 'x', 3 : 'y'}
-        to a nicer format: x_y_
+        to a nicer format: x_y
 
-        :param axesStr: string defining axes in the old format
+        :param axesStr: string or dictionary defining the axes
         :return: string with a nicer representation of the axes
                  (more suitable for printing, in filenames)
         """
-        if axesStr == "":
-            logger.error ( "Axes field is empty: cannot validate." )
+        axesDict = _evalAxes ( axesStr )
+        if axesDict is None:
             return None
-        x,y,z,w = var('x y z w')
-        axesDict = axesStr
-        if isinstance ( axesDict, str ):
-            axesDict = eval(axesStr,{'x' : x, 'y' : y, 'z': z, 'w': w})
+        axesDict = dict ( axesDict ) ## do not modify the caller's dictionary
 
         def isSymmetrical ( axesDict : Dict ) -> bool:
             """ check if dictionary is symmetrical """
             if len(axesDict)%2==1:
                 return False ## odd number of entries
-            n = int(len(axesDict)/2)
-            for i in range(n):
-                if axesDict[i] != axesDict[i+n]:
-                    return False
-            return True
+            n = len(axesDict)//2
+            return all ( axesDict[i] == axesDict[i+n] for i in range ( n ) )
+
         if isSymmetrical ( axesDict ):
-            n = int(len(axesDict)/2)
+            n = len(axesDict)//2
             for i in range(n,2*n):
                 axesDict.pop(i)
         ret = "_".join ( map ( str, axesDict.values() ) )
-        ret = ret.replace("/","d")
-        return ret
+        return ret.replace("/","d")
 
     def __init__( self, txDecay, parametersMap : Dict ) -> None:
         """
@@ -71,9 +66,9 @@ class GraphMassPlane(MassPlaneBase):
         values an objects
 
         :param txDecay: object of type TxDecay
-        :param parametersMap: the full mass array containing equations which relate the
-                              physical masses and the plane coordinates, using the
-                              pre-defined 'x','y',.. symbols (e.g. [[x,y],[x,y]])
+        :param parametersMap: dictionary mapping the branch particle index to the
+                              plane coordinates, using the pre-defined 'x','y',..
+                              symbols (e.g. {0 : 'x', 1 : 'y', 2 : 'x', 3 : 'y'})
         """
         self._initCommon ( txDecay )
         self.parametersMap = parametersMap
@@ -119,26 +114,26 @@ class GraphMassPlane(MassPlaneBase):
 
     def getXYValues( self, parameters : List ) -> Optional[Dict]:
         """
-        Translate mass and width arrays to a 2d point in the plot.
+        Translate a list of parameters (masses and widths) to a point in the plot.
         Returns a dictionary for the x and y coordinates.
 
-        :param parameters: a list of masses and widths, corresponding to the dataMap
-        :returns: None if an error occurs,
+        :param parameters: a list of masses and widths, corresponding to the
+                           parametersMap
+        :returns: {} if an error occurs,
                   else {'x': x-value in GeV as float, 'y' : y-value in GeV as float, ..}
         """
-        ret = {}
         eqs, free_symbols = set(), set()
-        from sympy.parsing.sympy_parser import parse_expr
         for index,param in self.parametersMap.items():
-            rhs = float("nan")
-            ## FIXME when is it widths instead??
-            if type(parameters[index]) in [ float ]:
-                rhs = round_to_n ( float ( parameters[index] ), 10 )
-            elif type(parameters[index]) in [ tuple, list ]:
-                rhs = round_to_n ( float ( parameters[index][1] ), 10 )
-            elif parameters[index]=="stable":
+            value = parameters[index]
+            if type(value) in [ float ]:
+                rhs = round_to_n ( float ( value ), 10 )
+            elif type(value) in [ tuple, list ]:
+                rhs = round_to_n ( float ( value[1] ), 10 ) ## the second entry is the width
+            elif value == "stable":
                 rhs = 0.
-            lhs = parse_expr ( str(param) )
+            else:
+                rhs = float ( "nan" )
+            lhs = parse_expr ( str ( param ) )
             if type(lhs)==Float:
                 lhs = round_to_n ( float(lhs), 10 )
             if lhs == 0. and rhs == 1.:
@@ -150,38 +145,31 @@ class GraphMassPlane(MassPlaneBase):
             if e == True: ## take out trivial expressions
                 continue
             if e == False: # if a numerical comparison is wrong, we can stop here
-                return ret
+                return {}
             eqs.add ( e )
-            for xhs in [ lhs, rhs ]:
-                if hasattr ( xhs, "free_symbols" ):
-                    for x in xhs.free_symbols:
-                        free_symbols.add ( x )
+            for side in [ lhs, rhs ]:
+                if hasattr ( side, "free_symbols" ):
+                    free_symbols.update ( side.free_symbols )
 
         eqs = list(eqs)
         free_symbols = list(free_symbols)
+        d = {}
         try:
-            d = linsolve ( eqs, free_symbols )
-            if len(d)>0:
-                d = dict(zip(free_symbols,list(d)[0]))
-            else:
-                d = {}
+            solutions = linsolve ( eqs, free_symbols )
+            if len(solutions)>0:
+                d = dict(zip(free_symbols,list(solutions)[0]))
         except Exception:
             pass
         if len(d) == 0:
             d = solve ( eqs, simplify=False )
-        if len(d) == 0: # d == {} or d == []:
+        if len(d) == 0: # d == {} or d == []
             A, b = linear_eq_to_matrix(eqs, free_symbols)
-            A_np = np.array(A, dtype=float)
-            b_np = np.array(b, dtype=float)
-            sol, residuals, rank, s = np.linalg.lstsq(A_np, b_np, rcond=None)
-            d = {}
+            sol, residuals, _, _ = np.linalg.lstsq ( np.array(A, dtype=float),
+                                                     np.array(b, dtype=float),
+                                                     rcond=None )
             if sum(residuals)<1e-2:
-                for k,v in zip(free_symbols,sol):
-                    d[k]=v[0]
+                d = { k : v[0] for k, v in zip ( free_symbols, sol ) }
 
-        ret = {}
         if d == []:
-            return ret
-        for k,v in d.items():
-            ret[str(k)]=float(v)
-        return ret
+            return {}
+        return { str(k) : float(v) for k, v in d.items() }

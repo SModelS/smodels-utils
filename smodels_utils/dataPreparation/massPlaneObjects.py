@@ -17,7 +17,7 @@ from typing import Dict, List, Optional
 from sympy import var
 
 from smodels_utils.dataPreparation.massPlaneObjectsBase import \
-         MassPlaneBase, x, y, z, w
+         MassPlaneBase, _evalAxes, x, y, z, w
 
 FORMAT = '%(levelname)s in %(module)s.%(funcName)s() in %(lineno)s: %(message)s'
 logging.basicConfig(format=FORMAT)
@@ -40,8 +40,9 @@ def _xyValuesAgree ( first : float, second : float ) -> bool:
 
 class MassPlane(MassPlaneBase):
     """
-    Holds all information related to one mass plane
-    a mass plane is defined by their axes.
+    Holds all information related to one mass plane, defined by mass
+    equations (e.g. [[x,y],[x,y]]).
+    A mass plane is defined by their axes.
     The variables defined in infoAttr are passed to the corresponding
     txname to be written in txname.txt
     """
@@ -65,7 +66,7 @@ class MassPlane(MassPlaneBase):
             self.setBranch( branchNumber=i, branchMasses=brMasses )
 
         self.axes = massArray
-        #Store plane variables (x,y,..)
+        #Store plane variables (x,y,..):
         xvars = []
         for br in self.branches:
             for xvar in br._xvars:
@@ -91,34 +92,27 @@ class MassPlane(MassPlaneBase):
     def getNiceAxes( cls, axesStr : str ) -> Optional[str]:
         """
         Convert the axes definition format ('[[x,y],[x,y]]')
-        to a nicer format ('Eq(MassA,x)_Eq(MassB,y)_Eq(MassA,x)_Eq(MassB,y)')
+        to a nicer format ('Eq(MassA,x)_Eq(MassB,y)__Eq(massA,x)_Eq(massB,y)')
 
         :param axesStr: string defining axes in the old format
 
         :return: string with a nicer representation of the axes (more suitable for printing)
         """
-        if axesStr == "":
-            logger.error ( "Axes field is empty: cannot validate." )
+        axes = _evalAxes ( axesStr )
+        if axes is None:
             return None
-        axes = eval( axesStr, { 'x' : x, 'y' : y, 'z' : z, 'w' : w } )
 
         eqList = []
         for ib, br in enumerate ( axes ):
-            if ib == 0:
-                mStr, wStr = 'Mass', 'Width'
-            else:
-                mStr, wStr = 'mass', 'width'
+            mStr, wStr = ( 'Mass', 'Width' ) if ib == 0 else ( 'mass', 'width' )
             mList = []
             for im, eq in enumerate ( br ):
                 if isinstance ( eq, tuple ):
-                    mList.append( 'Eq(%s,%s)'
-                                   %(var(mStr+string.ascii_uppercase[im]),eq[0]) )
-                    mList.append( 'Eq(%s,%s)'
-                                   %(var(wStr+string.ascii_uppercase[im]),eq[1]) )
+                    mList.append( f'Eq({var(mStr+string.ascii_uppercase[im])},{eq[0]})' )
+                    mList.append( f'Eq({var(wStr+string.ascii_uppercase[im])},{eq[1]})' )
                 else:
-                    mList.append( f'Eq({var(mStr + string.ascii_uppercase[im])},{eq})' )
-            mStr = "_".join ( mList )
-            eqList.append ( mStr )
+                    mList.append( f'Eq({var(mStr+string.ascii_uppercase[im])},{eq})' )
+            eqList.append ( "_".join ( mList ) )
 
         #Simplify symmetric branches:
         if len(eqList) == 2 and eqList[0].lower() == eqList[1].lower():
@@ -126,9 +120,7 @@ class MassPlane(MassPlaneBase):
         else:
             eqStr = "__".join ( eqList )
 
-        eqStr = eqStr.replace(" ","")
-
-        return eqStr
+        return eqStr.replace(" ","")
 
     def __str__( self ) -> str:
         return f"{self.axes}"
@@ -142,8 +134,6 @@ class MassPlane(MassPlaneBase):
         :return: list containing two other lists. Each list contains floats,
                  representing the masses of the particles of each branch in GeV
         """
-        if self.branches is None:
-            return []
         return [ br.getParticleMasses( **xMass ) for br in self.branches ]
 
     def getXYValues( self, massArray : List,
@@ -169,15 +159,12 @@ class MassPlane(MassPlaneBase):
 
         if widthArray is None:
             widthArray = [ None ] * len ( massArray )
-            skipWildcards = False
-        else:
-            skipWildcards = True
 
         xyArray = {}
         for i, ( mass, width ) in enumerate ( zip ( massArray, widthArray ) ):
-            if skipWildcards and self.axes[i] == ['*']:  # skip the "any" branches
+            if self.axes[i] == [ '*' ]:  # skip the "any" branches
                 continue
-            xyDict = self.branches[i].getXYValuesV2 ( mass, width )
+            xyDict = self.branches[i].getXYValues ( mass, width )
             if xyDict is None:
                 return None
             for xvar, value in xyDict.items():
