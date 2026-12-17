@@ -228,7 +228,7 @@ class Lister:
         self.f.write ( "\n\n<a name='A2'>(2)</a> Expected upper limits ('exp. ULs'): allow SModelS to determine the sensitivity of UL results. Moreover, they may be used to compute a crude approximation of a likelihood, modelled as a truncated Gaussian (currently an experimental feature).\n\n" )
         self.f.write ( "<a name='A3'>(3)</a> Likelihood information for combination of signal regions ('SR comb.'): 'slv1' = a covariance matrix for a simplified likelihood v1. 'slv2' = a covariance matrix plus third momenta for simplified likelihood v2. 'pyhf' = full likelihoods as pyhf json files, 'onnx' = surrogate machine learned models.\n\n" )
         self.f.write ( "<a name='A4'>(4)</a> ''Home-grown'' result, i.e. produced by SModelS collaboration, using recasting tools like MadAnalysis5 or CheckMATE.\n\n" )
-        self.f.write ( "<a name='A5'>(5)</a> Aggregated result; the results are the public ones, but aggregation is done by the SModelS collaboration.\n\n" )
+        self.f.write ( "<a name='A5'>(5)</a> Aggregated result; the results are the public ones, but aggregation is performed by the SModelS collaboration. Use the 'nonaggregated' database add-on if you wish to use the non-aggregated results instead.\n\n" )
         if self.includeFastlim:
             self.f.write ( "<a name='A6'>(6)</a> Please note that by default we discard zeroes-only results from FastLim. To remain firmly conservative, we consider efficiencies with relative statistical uncertainties > 25% to be zero.\n\n" )
         self.f.write ( f"\nThis page was created {time.asctime()}.\n" )
@@ -318,7 +318,6 @@ class Lister:
         ret.append ( "EMs" )
         if self.likelihoods:
             ret.append ( "SR comb. [(3)](#A3)" )
-        ret.append ( "more detailed version in" )
         return ret
 
     def moveToGithub( self ):
@@ -511,10 +510,6 @@ class Lister:
             llhd = ",".join ( totalset )
             # llhd = "".join ( set ( [ self.whatLlhdInfo ( x ) for x in canas ] ) )
             self.f.write ( f" {llhd} |" )
-        smoredetailed = ""
-        if self.hasNonAggregatedVersion ( canas ):
-            smoredetailed = "nonaggregated"
-        self.f.write ( f" {smoredetailed} |" )
         self.f.write ( "\n" )
 
     def hasNonAggregatedVersion ( self, canas : list ) -> bool:
@@ -696,8 +691,6 @@ class Lister:
             self.expRes = manips.filterYieldsOnlyFromList ( self.expRes )
         ## the non-aggregated results, i.e. those for which an aggregated
         ## twin result exists
-        nonaggs = manips.filterNonAggregatedFromList ( self.expRes, invert = True )
-        self.nonAggregated = set ( [ r.globalInfo.id for r in nonaggs ] )
         self.backup()
         self.f = open ( filename, "w" )
         self.header()
