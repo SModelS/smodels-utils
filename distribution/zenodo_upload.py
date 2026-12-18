@@ -3,10 +3,11 @@
 
 - streams the file with a correct Content-Length and Content-Type (the
   bucket endpoint rejects or mangles some other encodings), while computing
-  the local MD5 on the fly;
+  the local MD5 and SHA-1 checksums on the fly;
 - retries with backoff on connection drops (BrokenPipeError & friends) and on
   retryable HTTP statuses, since a dropped upload must be restarted;
-- verifies the server-reported size and MD5 checksum before declaring success.
+- verifies the server-reported size and MD5 checksum before declaring success,
+  and prints the local SHA-1 checksum alongside the server's.
 
 Requires ZENODO_TOKEN in the environment.
 """
@@ -67,13 +68,14 @@ def delete_file(sess: requests.Session, bucket: str, key: str):
 
 
 class UploadBody:
-    """Streams the file, feeds the progress bar and computes MD5 as we go."""
+    """Streams the file, feeds the progress bar and computes MD5 and SHA-1 as we go."""
 
     def __init__(self, fp, size: int, progress: tqdm):
         self._fp = fp
         self._size = size
         self._progress = progress
         self.md5 = hashlib.md5()
+        self.sha1 = hashlib.sha1()
 
     def __len__(self) -> int:
         # needed so requests sends Content-Length instead of chunked encoding
@@ -86,6 +88,7 @@ class UploadBody:
         data = self._fp.read(n)
         if data:
             self.md5.update(data)
+            self.sha1.update(data)
             self._progress.update(len(data))
         return data
 
@@ -102,10 +105,10 @@ def upload_once(
     ) as progress:
         body = UploadBody(f, size, progress)
         resp = sess.put(url, data=body, timeout=(30, 300))
-    return resp, body.md5.hexdigest()
+    return resp, body.md5.hexdigest(), body.sha1.hexdigest()
 
 
-def upload(token: str, bucket: str, filepath: Path) -> dict:
+def upload(token: str, bucket: str, filepath: Path) -> tuple[dict, str]:
     size = filepath.stat().st_size
     url = f"{bucket}/{filepath.name}"
     backoff = BACKOFF_START
@@ -121,7 +124,7 @@ def upload(token: str, bucket: str, filepath: Path) -> dict:
 
         started = time.monotonic()
         try:
-            resp, md5 = upload_once(sess, url, filepath, size)
+            resp, md5, sha1 = upload_once(sess, url, filepath, size)
         except (requests.ConnectionError, requests.Timeout) as e:
             elapsed = time.monotonic() - started
             cause = getattr(e, "args", [None])[0]
@@ -147,7 +150,7 @@ def upload(token: str, bucket: str, filepath: Path) -> dict:
             if server_md5 and server_md5 != md5:
                 log(f"Attempt {attempt}: checksum mismatch - retrying")
                 continue
-            return result
+            return result, sha1
 
         if resp.status_code in RETRYABLE_STATUS and attempt < ATTEMPTS:
             log(f"Attempt {attempt}: HTTP {resp.status_code} - retrying")
@@ -185,12 +188,13 @@ def main():
           f"{args.deposition_id}", flush=True)
 
     bucket = get_bucket_url(token, args.deposition_id)
-    result = upload(token, bucket, filepath)
+    result, sha1 = upload(token, bucket, filepath)
 
     print("\nUpload successful!")
     print(f"  key:      {result.get('key')}")
     print(f"  size:     {result.get('size')} bytes")
     print(f"  checksum: {result.get('checksum')}")
+    print(f"  sha1:     {sha1}")
 
 
 if __name__ == "__main__":
