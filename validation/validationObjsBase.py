@@ -61,38 +61,40 @@ class ProgressBarHandler:
                 if type(d)==dict:
                   pid = d["pid"]
                 return pid
-        except ValueError:
+        except Exception: # broken or half-written pid file
             pass
         return None
 
     def removeStalePidFiles ( self, max_hours : float = 24 ) -> None:
-        """ all pid files that are older than 24 hours,
+        """ all pid files that are older than max_hours,
         remove them.
         """
         files = glob.glob ( ".p.*.pid" )
         t0 = time.time()
         from pathlib import Path
         for fname in files:
-            with open ( fname, "rt" ) as f:
-                d = eval ( f.read() )
-            # dt in hours
-            dt = ( t0 - d["time"] ) / 60. / 60.
-            if dt > max_hours:
+            try:
+                with open ( fname, "rt" ) as f:
+                    d = eval ( f.read() )
+                if isinstance ( d, dict ):
+                    age = t0 - d["time"]
+                else: # old format, only stored the pid
+                    age = t0 - os.path.getmtime ( fname )
+            except Exception:
+                # broken or being written by a concurrent run: leave it alone
+                continue
+            # age is in seconds, max_hours in hours
+            if age > max_hours * 60. * 60.:
                 Path ( fname ).unlink ( missing_ok = True )
 
     def storePid ( self, pid : int ) -> None:
         """ store the pid of the progress bar in self.pidfile,
         so the other process can kill it. """
-        cpid = self.readPid ( )
-        if cpid != None:
-            pass
-        #print ( f"[ProgressBarHandler] {YELLOW}when storing pid, we found an old pid ({cpid}). will kill it.{RESET}" )
-        # self.killProgressBar( pidfile )
-        f=open(self.pidfile,"wt")
-        f.write ( "{" )
-        f.write ( f"'pid': {int(pid)}, 'time': {time.time()}" )
-        f.write ( "}\n" )
-        f.close()
+        tmpfile = self.pidfile + f".tmp{self.motherpid}"
+        with open ( tmpfile, "wt" ) as f:
+            f.write ( f"{{'pid': {int(pid)}, 'time': {time.time()}}}\n" )
+        # atomic rename, so concurrent runs never see a half-written file
+        os.replace ( tmpfile, self.pidfile )
 
     def rmFile ( self ) -> None:
         """ remove the pid file, if it exists """
@@ -102,6 +104,85 @@ class ProgressBarHandler:
             except Exception:
                 pass
 
+    def startProgressBar ( self, dirs : list, nmax : Optional[int] = None,
+            delay : float = 5. ) -> None:
+        """ fork a child process that shows the progress bar for 'dirs',
+        and store its pid in self.pidfile, so killProgressBar() can
+        terminate it again. The mother process returns immediately.
+
+        The child exits immediately (os._exit) when it is terminated:
+        it must not attempt a regular exit, since it inherits the
+        mother's atexit handlers, and some of them (e.g. onnxruntime's)
+        can deadlock forever in a forked child. This is safe because
+        any resource the child could leak - most notably the semaphore
+        of tqdm's write lock - is disabled before use, see below.
+        """
+        ## kill a stale progress bar of an earlier plot, if any
+        self.killProgressBar()
+        pid = os.fork()
+        if pid != 0:
+            ## the mother knows the child's pid straight away, so it can
+            ## store it in the pid file without any race
+            self.storePid ( pid )
+            return
+        ## from here on, we are in the child process.
+        # tqdm by default creates a multiprocessing.RLock (a POSIX named
+        # semaphore, tracked by the multiprocessing resource tracker) as
+        # part of its write lock. This child shares nothing with the
+        # mother process, so it does not need it - and when this process
+        # is killed, an unregistered semaphore leaks and the resource
+        # tracker warns about leaked semaphore objects at shutdown.
+        # Disable it before any bar is created:
+        mpLockDisabled = False
+        try:
+            from tqdm.std import TqdmDefaultWriteLock
+            TqdmDefaultWriteLock.mp_lock = None
+            mpLockDisabled = True
+        except Exception:
+            pass
+        import signal
+        def _sigHandler ( signum, frame ):
+            """ exit immediately, do not run the mother's atexit handlers """
+            if mpLockDisabled:
+                os._exit ( 0 )
+            raise SystemExit ( 0 )
+        signal.signal ( signal.SIGTERM, _sigHandler )
+        ## watch the mother: if it dies, we should not linger as an
+        ## orphaned progress bar, but exit as well.
+        def _motherAlive ( pid : int ) -> bool:
+            """ check /proc: a zombie or vanished mother counts as dead """
+            try:
+                with open ( f"/proc/{pid}/stat", "rt" ) as f:
+                    # comm may contain spaces/parens, state follows it
+                    state = f.read().rsplit ( ")", 1 )[-1].split()[0]
+            except Exception:
+                return False
+            return state != "Z"
+        def _watchMother ( motherpid : int ) -> None:
+            while _motherAlive ( motherpid ):
+                time.sleep ( 2 )
+            os.kill ( os.getpid(), signal.SIGTERM )
+            time.sleep ( 2 )
+            os._exit ( 0 ) # the SIGTERM handler may not run, be safe
+        import threading
+        threading.Thread ( target=_watchMother,
+                args=(self.motherpid,), daemon=True ).start()
+        try:
+            time.sleep ( delay ) ## wait a little
+            from progress import Progress
+            Progress ( dirs = dirs, nmax = nmax )
+        except SystemExit:
+            pass
+        except BaseException as e:
+            logger.error ( f"[ProgressBarHandler] progress bar stopped: {e}" )
+        ## exit immediately, never run the mother's code or its inherited
+        ## atexit handlers (cf. docstring). Only if we failed to disable
+        ## tqdm's semaphore above, try a regular exit, so that the
+        ## semaphore can still be unregistered:
+        if mpLockDisabled:
+            os._exit ( 0 )
+        sys.exit ( 0 )
+
     def killProgressBar ( self ) -> None:
         """ kill the progressbar """
         pid = self.readPid()
@@ -109,9 +190,25 @@ class ProgressBarHandler:
             return
         print ( f"\n[ProgressBarHandler] killing progress bar {pid} (mother pid {self.motherpid})" )
         import psutil
-        if psutil.pid_exists ( pid ):
-            p = psutil.Process ( pid )
-            p.terminate()
+        try:
+            if psutil.pid_exists ( pid ):
+                p = psutil.Process ( pid )
+                if p.ppid() != self.motherpid:
+                    ## the pid was recycled by an unrelated process,
+                    ## do not kill it.
+                    logger.warning ( f"[ProgressBarHandler] {YELLOW}pid {pid} is not a child of {self.motherpid} anymore, not killing it.{RESET}" )
+                else:
+                    p.terminate()
+                    try:
+                        # wait for the child to die and reap it, so we don't
+                        # accumulate zombie processes over long runs
+                        p.wait ( timeout = 3 )
+                    except psutil.TimeoutExpired:
+                        logger.warning ( f"[ProgressBarHandler] progress bar {pid} did not react to SIGTERM, killing it." )
+                        p.kill()
+                        p.wait ( timeout = 10 )
+        except psutil.NoSuchProcess:
+            pass
         self.rmFile()
 
 def sortAxesKeys ( axes ):
@@ -812,16 +909,8 @@ class ValidationObjsBase():
         if "limitPoints" in self.options and self.options["limitPoints"]>0:
             nmax = self.options["limitPoints"]
         if self.options["show"]:
-            pid = os.fork()
-            ## pid == 0 continues on
-            if pid == 0:
-                phandler.storePid ( os.getpid() )
-                import time
-                from progress import Progress
-                time.sleep(5) ## wait a little
-                dirs = [ self.outputDir.replace("/results","") ]
-                Progress ( dirs = dirs, nmax = nmax )
-                return
+            phandler.startProgressBar (
+                dirs = [ self.outputDir.replace("/results","") ], nmax = nmax )
         modelTester.testPoints( self.willRun, inDir, outputDir, parser, self.db,
                                timeOut, False, parameterFile )
         self.removeFromListOfRunningFiles ( )
