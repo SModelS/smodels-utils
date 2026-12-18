@@ -487,6 +487,83 @@ class HepJsonCreator:
         print ( f"[createHepJson] writing to {outputfile}" )
         self.f.close()
 
+    def uploadTarget ( self ) -> os.PathLike:
+        """ the path of the file in the smodels.github.io repository
+        we upload to """
+        scriptdir = os.path.dirname ( os.path.abspath ( __file__ ) )
+        return os.path.abspath ( os.path.join ( scriptdir, "..", "..",
+            "smodels.github.io", "docs", "smodels-analyses.hepdata.json" ) )
+
+    def complain ( self, msg : str ):
+        """ complain loudly about something that did not work out """
+        print ( f"[createHepJson] {RED}{'!'*70}" )
+        print ( f"[createHepJson] !!! ERROR: {msg}" )
+        print ( f"[createHepJson] {'!'*70}{RESET}" )
+
+    def upload ( self, outputfile : os.PathLike, git_push : bool = False ) -> bool:
+        """ upload the json file to the smodels.github.io repository,
+        i.e. copy it to <repo>/docs/smodels-analyses.hepdata.json.
+        complain loudly if it cannot be done.
+        :param git_push: if true, also git-add, git-commit, git-push it in the repo
+        :returns: True if the upload was successful
+        """
+        target = self.uploadTarget()
+        targetdir = os.path.dirname ( target )
+        problems = []
+        if not os.path.exists ( outputfile ):
+            problems.append ( f"cannot upload: output file '{outputfile}' does not exist" )
+        if not os.path.isdir ( targetdir ):
+            problems.append ( f"cannot upload: target directory '{targetdir}' does not exist" )
+        if problems:
+            for problem in problems:
+                self.complain ( problem )
+            return False
+        import shutil
+        shutil.copy ( outputfile, target )
+        print ( f"[createHepJson] {GREEN}uploaded '{outputfile}' to '{target}'{RESET}" )
+        if git_push:
+            self.gitPush ( target )
+        return True
+
+    def gitPush ( self, target : os.PathLike ) -> bool:
+        """ git-add, git-commit, git-push the uploaded file in the
+        smodels.github.io repository
+        :returns: True if the push was successful
+        """
+        import subprocess
+        ## determine the repo root from the target file
+        r = subprocess.run ( [ "git", "rev-parse", "--show-toplevel" ],
+                cwd=os.path.dirname ( target ), capture_output=True, text=True )
+        if r.returncode != 0:
+            self.complain ( f"cannot git push: no git repository at '{os.path.dirname(target)}': {r.stderr.strip()}" )
+            return False
+        repodir = r.stdout.strip()
+        relpath = os.path.relpath ( target, repodir )
+        def runGit ( cmd : list ):
+            return subprocess.run ( [ "git" ] + cmd, cwd=repodir,
+                    capture_output=True, text=True )
+        r = runGit ( [ "add", relpath ] )
+        if r.returncode != 0:
+            self.complain ( f"git add failed for '{relpath}': {r.stderr.strip()}" )
+            return False
+        print ( f"[createHepJson] git added '{relpath}' in '{repodir}'" )
+        msg = f"update {relpath} (database {self.db.databaseVersion})"
+        r = runGit ( [ "commit", "-m", msg ] )
+        if r.returncode != 0:
+            if "nothing to commit" in r.stdout + r.stderr:
+                print ( f"[createHepJson] {YELLOW}nothing to commit for '{relpath}'{RESET}" )
+            else:
+                self.complain ( f"git commit failed: {(r.stdout + r.stderr).strip()}" )
+                return False
+        else:
+            print ( f"[createHepJson] git commit '{msg}'" )
+        r = runGit ( [ "push" ] )
+        if r.returncode != 0:
+            self.complain ( f"git push failed: {(r.stdout + r.stderr).strip()}" )
+            return False
+        print ( f"[createHepJson] {GREEN}pushed '{relpath}' in '{repodir}' to remote{RESET}" )
+        return True
+
     def interact ( self ):
         """ start interactive shell, to debug """
         import IPython; IPython.embed( colors = "neutral" )
@@ -512,6 +589,9 @@ if __name__ == "__main__":
     ap.add_argument('-i', '--interact',
             help='launch interactive shell at the end',
             action='store_true' )
+    ap.add_argument('-p', '--git_push',
+            help='after upload, git-add, git-commit, git-push the file in the smodels.github.io repository',
+            action='store_true' )
     args = ap.parse_args()
     args.long_version = not args.short_version
     # args.dbpath = "official"
@@ -520,5 +600,6 @@ if __name__ == "__main__":
         creator.check ( args.check )
         import sys; sys.exit()
     creator.create( args.outputfile )
+    creator.upload( args.outputfile, git_push = args.git_push )
     if args.interact:
         creator.interact()
