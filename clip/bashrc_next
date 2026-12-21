@@ -26,20 +26,21 @@ unset rc
 
 export TERM=xterm
 
-# >>> conda initialize >>>
-# !! Contents within this block are managed by 'conda init' !!
-__conda_setup="$('/software/system/miniforge3/miniforge3-26.7.2-0/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
-if [ $? -eq 0 ]; then
-    eval "$__conda_setup"
-else
-    if [ -f "/software/system/miniforge3/miniforge3-26.7.2-0/etc/profile.d/conda.sh" ]; then
-        . "/software/system/miniforge3/miniforge3-26.7.2-0/etc/profile.d/conda.sh"
-    else
-        export PATH="/software/system/miniforge3/miniforge3-26.7.2-0/bin:$PATH"
-    fi
-fi
-unset __conda_setup
-# <<< conda initialize <<<
+## >>> conda initialize >>>
+export CONDA_CHANGEPS1=false
+## !! Contents within this block are managed by 'conda init' !!
+#__conda_setup="$('/software/system/miniforge3/miniforge3-26.7.2-0/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
+#if [ $? -eq 0 ]; then
+#    eval "$__conda_setup"
+#else
+#    if [ -f "/software/system/miniforge3/miniforge3-26.7.2-0/etc/profile.d/conda.sh" ]; then
+#        . "/software/system/miniforge3/miniforge3-26.7.2-0/etc/profile.d/conda.sh"
+#    else
+#        export PATH="/software/system/miniforge3/miniforge3-26.7.2-0/bin:$PATH"
+#    fi
+#fi
+#unset __conda_setup
+## <<< conda initialize <<<
 
 
 # opencode
@@ -81,18 +82,25 @@ __prompt_path() {
     fi
 }
 
-__bake_prompt_prefix() {
-    if [[ ${CONDA_PREFIX-} == "/users/wolfgan.waltenberger/.conda/envs/bakery-environment" ]]; then
-        printf '%s' "[bake] "
+__conda_prompt_prefix() {
+    # Show active conda env name in prompt (conda's own PS1 modification is disabled)
+    if [[ -n ${CONDA_DEFAULT_ENV-} ]]; then
+        printf '(%s) ' "$CONDA_DEFAULT_ENV"
     fi
 }
 
-source /users/wolfgan.waltenberger/.venvs/default/bin/activate
+#__bake_prompt_prefix() {
+#    if [[ ${CONDA_PREFIX-} == "/users/wolfgan.waltenberger/.conda/envs/bakery-env" ]]; then
+#        printf '%s' "[bake] "
+#    fi
+#}
+
+# source /users/wolfgan.waltenberger/.venvs/default/bin/activate  # commented out by conda initialize
 export GIT_PROMPT_CONDA_DEFAULT_ENV=0
 export GIT_PROMPT_SHOW_VIRTUAL_ENV=0
 export CONDA_CHANGEPS1=false
 export OUTPUTS=/scratch/users/wolfgan.waltenberger/outputs/
-conda activate /users/wolfgan.waltenberger/opt/gsl
+# conda activate /users/wolfgan.waltenberger/opt/gsl
 
 # The conda texlive-core package in the gsl environment is incomplete (it
 # cannot build the pdflatex format).  Use the working TinyTeX installation.
@@ -104,20 +112,6 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias psgrep='ps waux | head -n 1;ps waux | grep'
 
-if [ -f "$HOME/.bash-git-prompt/gitprompt.sh" ]; then                               
-    GIT_PROMPT_ONLY_IN_REPO=1                                                       
-    GIT_PROMPT_THEME=Solarized_NoExitState # _Extravagant                           
-    GIT_PROMPT_END="> "                                                             
-    GIT_PROMPT_SHOW_VIRTUAL_ENV=0
-    GIT_PROMPT_CONDA_DEFAULT_ENV=0
-    GIT_PROMPT_START="\$(__bake_prompt_prefix)${RED}${HOSTNAME%%.*}:${YELLOW}\$(__prompt_path)${RESET}"       
-    GIT_PROMPT_SHOW_UNTRACKED_FILES=no                                              
-    GIT_PROMPT_SHOW_CHANGED_FILES_COUNT=0
-    GIT_PROMPT_IGNORE_STASH=1                                                     
-    source "$HOME/.bash-git-prompt/gitprompt.sh"                                    
-fi
-
-export PS1="\$(__bake_prompt_prefix)$RED\h:$YELLOW\$(__prompt_path)> $RESET"
 
 ml load Boost/1.88.0-GCC-14.3.0
 # ml load R-bundle-CRAN/2025.11-foss-2025b
@@ -126,3 +120,40 @@ shopt -s globstar
 alias lhtail='ls -ltrh | tail'
 alias l='ls -lah'
 alias vi='vim'
+
+#  run the following command when conda is activated:
+#
+#conda config --set auto_activate_base false
+#
+#Note: You can undo this later by running `conda init --reverse $SHELL`
+#
+## >>> conda initialize >>>
+# !! Contents within this block are managed by 'conda init' !!
+__conda_setup="$('/users/wolfgan.waltenberger/miniconda3/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
+if [ $? -eq 0 ]; then
+    eval "$__conda_setup"
+else
+    if [ -f "/users/wolfgan.waltenberger/miniconda3/etc/profile.d/conda.sh" ]; then
+ . "/users/wolfgan.waltenberger/miniconda3/etc/profile.d/conda.sh"  # commented out by conda initialize  # commented out by conda initialize  # commented out by conda initialize
+    else
+ export PATH="/users/wolfgan.waltenberger/miniconda3/bin:$PATH"  # commented out by conda initialize  # commented out by conda initialize
+    fi
+fi
+unset __conda_setup
+
+if [ -f "$HOME/.bash-git-prompt/gitprompt.sh" ]; then                               
+    GIT_PROMPT_ONLY_IN_REPO=1                                                       
+    GIT_PROMPT_THEME=Solarized_NoExitState # _Extravagant                           
+    GIT_PROMPT_END="> "                                                             
+    GIT_PROMPT_SHOW_VIRTUAL_ENV=0
+    GIT_PROMPT_CONDA_DEFAULT_ENV=0
+    GIT_PROMPT_START="\$(__conda_prompt_prefix)${RED}${HOSTNAME%%.*}:${YELLOW}\$(__prompt_path)${RESET}"       
+# GIT_PROMPT_START="\$(__conda_prompt_prefix)${RED}${HOSTNAME%%.*}:${YELLOW}\$(__prompt_path)${RESET}"       
+    GIT_PROMPT_SHOW_UNTRACKED_FILES=no                                              
+    GIT_PROMPT_SHOW_CHANGED_FILES_COUNT=0
+    GIT_PROMPT_IGNORE_STASH=1                                                     
+    source "$HOME/.bash-git-prompt/gitprompt.sh"                                    
+fi
+
+export PS1="\$(__conda_prompt_prefix)$RED\h:$YELLOW\$(__prompt_path)> $RESET"
+# export PS1="\$(__conda_prompt_prefix)$RED\h:$YELLOW\$(__prompt_path)> $RESET"
