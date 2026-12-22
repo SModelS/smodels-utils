@@ -43,9 +43,6 @@ export CONDA_CHANGEPS1=false
 ## <<< conda initialize <<<
 
 
-# opencode
-export PATH=/users/wolfgan.waltenberger/.opencode/bin:$PATH
-
 # Use the working TinyTeX installation instead of the incomplete conda
 # texlive-core package in the gsl environment.
 if [ -d "$HOME/.pytinytex/bin/x86_64-linux" ]; then
@@ -157,3 +154,4 @@ fi
 
 export PS1="\$(__conda_prompt_prefix)$RED\h:$YELLOW\$(__prompt_path)> $RESET"
 # export PS1="\$(__conda_prompt_prefix)$RED\h:$YELLOW\$(__prompt_path)> $RESET"
+export PATH="/users/wolfgan.waltenberger/.opencode/bin:$PATH"
