@@ -1139,9 +1139,38 @@ class PaperPlot:
                     if statModel == model[1]: ## we found it!
                         regionName = sM
                         break
-            nums = self.countRegions ( gI, regionName )
-            num_sr += nums["SR"]
-            num_cr += nums["CR"]
+            if regionName == None:
+                ## the stat model of the data does not match any entry in
+                ## globalInfo.statModels (or the data does not record one at
+                ## all). Fall back to the region sets that contain the
+                ## txname's datasets: counting all region sets would also
+                ## count the regions of unrelated topologies.
+                self.error ( f"stat model {statModel} not found in "
+                        f"globalInfo.statModels of {gI.id}, falling back to "
+                        f"the region sets that contain datasets of {validationPlot.txName}" )
+                regionNames = self.getRegionNamesForTxname (
+                        validationPlot.expRes, validationPlot.txName )
+                if not regionNames:
+                    ## could not determine the region sets for this txname,
+                    ## so as a last resort count them all
+                    if hasattr ( gI, "regionSets" ):
+                        self.error ( f"no region sets found for {validationPlot.txName}, counting all region sets" )
+                        regionNames = list ( gI.regionSets.keys() )
+                    else:
+                        self.error ( f"{gI.id} has no region sets, cannot count regions" )
+                for rN in regionNames:
+                    nums = self.countRegions ( gI, rN )
+                    num_sr += nums["SR"]
+                    num_cr += nums["CR"]
+                ## only attribute the counts to a single region set if that
+                ## is unambiguous, otherwise addOnshellCounts might count
+                ## regions twice
+                if len ( regionNames ) == 1:
+                    regionName = regionNames[0]
+            else:
+                nums = self.countRegions ( gI, regionName )
+                num_sr += nums["SR"]
+                num_cr += nums["CR"]
         if hasattr ( validationPlot.expRes.datasets[0].dataInfo, "thirdMoment" ):
             ver = "(SLv2)"
         ret = { "ver": ver, "num_sr": num_sr, "num_cr": num_cr,
