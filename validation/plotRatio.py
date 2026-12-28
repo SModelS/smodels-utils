@@ -344,7 +344,15 @@ def draw ( options : dict ) -> None:
     topos = set()
     axis1, axis2 = None, None
     for valfile in valfile1.split(","):
-        ipath1 = getValidationDataPathName ( dbpath, analysis1, valfile, options["folder1"] )
+        _ipath = getValidationDataPathName ( dbpath, analysis1, valfile, options["folder1"] )
+        if _ipath is None:
+            ## getValidationDataPathName already complained. name the
+            ## missing file and skip it, so we dont end up plotting
+            ## a ratio against an empty validation content.
+            printPlotRatio ( f"meta 'axes' info is missing in {analysis1}/{options['folder1']}/{valfile} "
+                             f"(validation file missing). Perhaps rerun validation?" )
+            continue
+        ipath1 = _ipath
         content = getValidationFileContent ( ipath1 )
         axis1 = '[[x, y], [x, y]]'
         if not "meta" in content or content["meta"] is None:
@@ -363,10 +371,18 @@ def draw ( options : dict ) -> None:
         contents.append ( content )
         p1 = valfile.find("_")
         topos.add ( valfile[:p1] )
+    if len ( contents ) == 0:
+        printPlotRatio ( f"no validation data found for {analysis1}: {valfile1} ({options['folder1']}) -- cannot plot ratio." )
+        return
     content1 = mergeValidationData ( contents )
     contents = []
     for valfile in valfile2.split(","):
-        ipath2 = getValidationDataPathName ( dbpath, analysis2, valfile, options["folder2"] )
+        _ipath = getValidationDataPathName ( dbpath, analysis2, valfile, options["folder2"] )
+        if _ipath is None:
+            printPlotRatio ( f"meta 'axes' info is missing in {analysis2}/{options['folder2']}/{valfile} "
+                             f"(validation file missing). Perhaps rerun validation?" )
+            continue
+        ipath2 = _ipath
         content = getValidationFileContent ( ipath2 )
         if not "meta" in content or content["meta"] is None:
             printPlotRatio ( f"meta info is missing in {ipath2}. Perhaps rerun validation?" )
@@ -374,6 +390,9 @@ def draw ( options : dict ) -> None:
         if "meta" in content and content["meta"] is not None and "axes" in content["meta"]:
             axis2 = content["meta"]["axes"]
         contents.append ( content )
+    if len ( contents ) == 0:
+        printPlotRatio ( f"no validation data found for {analysis2}: {valfile2} ({options['folder2']}) -- cannot plot ratio." )
+        return
     # print ( f"[plotRatio] plotting ratio for {ipath1} vs {ipath2}" )
     content2 = mergeValidationData ( contents )
     if _delegateTo1DRatio ( [ content1, content2 ], options ):
