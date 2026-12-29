@@ -553,7 +553,7 @@ def main() -> None:
     argparser.add_argument ( "-o", "--outputfile",
             help="output file, replacing @a and @t with analysis and topo name; per default stored in the validation folder ['./<validationfolder>/@rSR_@a_@t.png']",
             type=str, default=plotDefaults["outputfile"] )
-    argparser.add_argument ( "--validationfolder",
+    argparser.add_argument ( "-f", "--validationfolder",
             help=f"folder in the analysis directory that stores the validation files [{plotDefaults['validationfolder']}]",
             type=str, default=plotDefaults["validationfolder"] )
     argparser.add_argument ( "-A", "--axesLabel",
