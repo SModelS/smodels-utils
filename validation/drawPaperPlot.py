@@ -1516,9 +1516,7 @@ class PaperPlot:
         outfile = f"{vDir}/{txn}_{fig_axes_title}_obs.png"
         dpi = 300
         self.pprint ( f"saving to {YELLOW}{self.prettyPath(outfile)}{RESET}" )
-        add_logos = True
-        if "addlogo" in self.specific_options:
-            add_logos = self.specific_options["addlogo"]
+        add_logos = self.general_options.get ( "addLogo", False )
         logos_y_offset = 0 ## the logo is bottom-anchored by default
         self._saveFigure ( outfile, dpi, add_logos, logos_y_offset )
         plt.clf()
@@ -1660,6 +1658,7 @@ def defaultGeneralOptions () -> dict:
              "plotInverse": False, # 1d plots only, plot ul(mu), not r
              "limitsOnXSecs": True, # 1d plots only, plot ul, not r
              "bestSRPlots": True, # create best SR plots if meaningful
+             "addLogo": True, # add the SModelS logo to the plots
              "legendplacement": "automatic", # specify how the legend is placed
              "weightedAgreementFactor": False, # weight the points for the agreement factor?
              "extraInfo": False, # add extra info to the plot?
@@ -1711,7 +1710,7 @@ def defaultSpecificOptions () -> dict:
              "guess_blueband": True,
              "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
              "style": "default", "remove_segments": None,
-             "addlogo": True, "show_points": False, "pdf_also": False }
+             "show_points": False, "pdf_also": False }
 
 
 def _str2bool ( value : Union[bool,str] ) -> bool:

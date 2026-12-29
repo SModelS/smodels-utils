@@ -170,7 +170,7 @@ def addDefaults ( options : dict ) -> dict:
                  "zmax": None, "title": None, "output": "@eratios_@a_@t@sr.png",
                  "label1": None, "label2": None, "show": False, "meta": False,
                  "copy": False, "SR": None, "comment": None, "zlabel_offset": .9,
-                 "expectationType": "aposteriori",
+                 "expectationType": "aposteriori", "addLogo": False,
                 }
     defaults.update(options)
     return defaults
@@ -822,6 +822,9 @@ def draw ( options : dict ) -> None:
             print ( "sudo apt install texlive dvipng # on debian based linux distros" )
             return
             # sys.exit()
+    if options.get ( "addLogo", False ):
+        from addLogoToPlots import addLogo
+        addLogo ( figname, dpi = dpi )
     if options["show"]:
         from validationHelpers import showPlot
         showPlot ( figname )
@@ -945,6 +948,8 @@ def main() -> None:
             help="show plot in terminal" )
     argparser.add_argument ( "-m", "--meta", action="store_true",
             help="produce the meta file ratios.txt" )
+    argparser.add_argument ( "-l", "--addLogo", action="store_true",
+            help="add the SModelS logo to the plot" )
     argparser.add_argument ( "--mdpage", action="store_true",
             help="produce the markdown page ratioplots.md" )
     argparser.add_argument ( "-p", "--push", action="store_true",

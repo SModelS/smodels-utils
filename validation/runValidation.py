@@ -195,7 +195,7 @@ def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
             "sort_within_segments": False, "guess_blueband": True,
             "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
             "style": "default", "remove_segments": None,
-            "addlogo": True, "show_points": False, "pdf_also": False }
+            "show_points": False, "pdf_also": False }
     #pp_specific_options["logy" ] = True
     #pp_specific_options["logymin" ] = .3
     if parser.has_section("drawPaperPlot"):
@@ -488,6 +488,8 @@ def _ratioPlotCommand ( sdbpath : str, ana1 : str, valfile1 : str,
         cmd += f" -f2 {options['folder2']}"
     if "comment" in options:
         cmd += f" --comment '{options['comment']}'"
+    if options.get ( "addLogo", False ):
+        cmd += " --addLogo"
     return cmd
 
 def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
@@ -557,7 +559,8 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     output = f"{os.path.dirname(datafile)}/ratios_{txname}_{saxes}.png"
     options = { "show": opts["show"], "output": output,
                 "folder2": "validation",
-                "expectationType": opts.get ( "expectationType", "aposteriori" ) }
+                "expectationType": opts.get ( "expectationType", "aposteriori" ),
+                "addLogo": opts.get ( "addLogo", False ) }
     ## hand the [ratioPlot] entries over to plotRatio.py
     options.update ( ratioPlotOptions )
     referenceId = ratioPlotOptions["referenceId"]
