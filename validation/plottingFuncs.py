@@ -239,6 +239,7 @@ def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
             if mtype == "sl":
                 ver = validationPlot.expRes.typeOfStatsModel(srSetName, specifySL=True ).replace("sl","SL")
         subtitle = f"{ver} combining {len(validationPlot.expRes.datasets)} SRs: "
+    seen = set()
     for dataset in validationPlot.expRes.datasets:
         ds_txnames = map ( str, dataset.txnameList )
         if not validationPlot.txName in ds_txnames:
@@ -246,6 +247,12 @@ def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
         dataId = str(dataset.dataInfo.dataId)
         if len(dataId)>8:
             dataId = f"{dataId[:7]}*"
+        if dataId in seen:
+            ## duplicate label (e.g. "2los_cr*" twice, from two distinct
+            ## SRs that truncate to the same string) -- drop it, the slot
+            ## is instead filled by whatever dataId comes next
+            continue
+        seen.add ( dataId )
         subtitle+=f"{dataId}, "
     subtitle = subtitle[:-2]
     if hasattr ( validationPlot.expRes.globalInfo, "covariance" ) and \
