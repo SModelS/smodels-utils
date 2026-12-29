@@ -18,6 +18,7 @@ from smodels_utils.helper.prettyDescriptions import prettyDecay
 from smodels_utils.helper.terminalcolors import *
 from validationHelpers import getAxisType, prettyAxes, axisV2ToV3, getNiceAxes, \
         intifyAxesTitle
+from plottingFuncs import statModelLabel
 
 from typing import Union, Optional, Tuple
 
@@ -1120,17 +1121,12 @@ class PaperPlot:
         ver = "1bin"
         regionName = None
         if hasattr ( gI, "statModels" ):
-            ver = "(pyhf)" # how to differentiate between simplified and full?
-            for srSetName,model_types in gI.statModels.items():
-                for model_type in model_types:
-                    mtype = model_type[0]
-                    if mtype == "onnx":
-                        ver = "(nn)"
-                        break
-                    if mtype in [ "roofit", "full_roofit" ]:
-                        ## the stat model is a roofit workspace, not pyhf
-                        ver = "(roofit)"
-                        break
+            model_types, srSetName = [], None
+            for sName,mts in gI.statModels.items():
+                if srSetName == None:
+                    srSetName = sName
+                model_types += mts
+            ver = f"({statModelLabel ( model_types, validationPlot.expRes, srSetName )})"
         g_dict = {}
         if hasattr ( gI, "regionMappings" ):
             for label,region in gI.regionMappings.items():

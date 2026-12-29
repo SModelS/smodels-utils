@@ -24,7 +24,7 @@ from scipy.spatial import QhullError
 from smodels_utils.helper import prettyDescriptions
 from smodels_utils.helper.terminalcolors import *
 from smodels_utils.helper.various import getValidationDataPathName
-from validation.plottingFuncs import convertNewAxes
+from validation.plottingFuncs import convertNewAxes, statModelLabelFromFileName
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
        mergeValidationData, intifyAxesTitle
 import validationHelpers
@@ -249,11 +249,7 @@ def guessLabel ( label : Optional[str], anaId1 : str, anaId2 : str,
         ## statistical model the validation data was produced with
         for c in content1["data"]:
             if "StatModel" in c:
-                sm = c["StatModel"]
-                if sm.endswith(".root"):
-                    label = "roofit"
-                elif sm.endswith(".onnx"):
-                    label = "NN"
+                label = statModelLabelFromFileName ( c["StatModel"] )
                 break
     if anaId2 == f"{anaId1}-agg":
         label = "ul"

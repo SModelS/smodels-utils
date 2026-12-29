@@ -218,6 +218,37 @@ def getExclusionCurvesFor(expResult,txname=None,axes=None, get_all=False,
     return various.getExclusionCurvesFor ( jsonfile, txname, axes, get_all,
             expected )
 
+## labels for the statistical models we know, keyed by the type string
+## used in the statModels entries of globalInfo
+statModelLabels = { "onnx": "NN", "roofit": "roofit", "full_roofit": "roofit",
+                    "pyhf": "pyhf", "full_pyhf": "pyhf", "json": "pyhf" }
+
+def statModelLabel ( model_types : list, expRes = None,
+        srSetName : str = None ) -> str:
+    """ translate the statModels entries of a globalInfo into a nice label
+        for the plots: "NN" for onnx models, "roofit" for roofit workspaces,
+        "SLv1"/"SLv2" for SModelS covariance matrices ("sl"), "pyhf" for
+        pyhf workspaces
+    :param model_types: list of statModels entries, i.e. ( type, filename ) tuples
+    :param expRes: the experimental result, needed to resolve "sl" entries
+    :param srSetName: the name of the signal region set, needed to resolve "sl"
+    :returns: label of the first recognized model, "pyhf" as default """
+    for model_type in model_types:
+        mtype = model_type[0] if isinstance ( model_type, (list,tuple) ) else model_type
+        if mtype == "sl" and expRes != None:
+            return expRes.typeOfStatsModel ( srSetName, specifySL=True ).replace("sl","SL")
+        if mtype in statModelLabels:
+            return statModelLabels[mtype]
+    return "pyhf"
+
+def statModelLabelFromFileName ( filename : str ) -> str:
+    """ guess the label of the statistical model from its file name:
+        ".root" files are roofit workspaces, ".onnx" files are neural
+        networks, anything else (e.g. ".json" workspaces) is pyhf """
+    if filename.endswith ( ".root" ): return "roofit"
+    if filename.endswith ( ".onnx" ): return "NN"
+    return "pyhf"
+
 def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
     """ get the description of the dataset that appears as a subtitle
         in e.g. the ugly plots """
@@ -229,20 +260,12 @@ def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
     gI = validationPlot.expRes.globalInfo
 
     if hasattr ( gI, "statModels" ) and validationPlot.combine == True:
-        ## stat model combination. the label depends on the kind of
-        ## statistical model: onnx neural networks, pyhf workspaces,
-        ## roofit workspaces, or SModelS covariance matrices
+        ## stat model combination. the label reflects the kind of statistical
+        ## model: pyhf workspaces, roofit workspaces, onnx neural networks,
+        ## or SModelS covariance matrices
         ver = "pyhf"
         for srSetName,model_types in gI.statModels.items():
-            model_type = model_types[0]
-            mtype = model_type[0]
-            if mtype == "onnx":
-                ver = "NN"
-            elif mtype == "sl":
-                ver = validationPlot.expRes.typeOfStatsModel(srSetName, specifySL=True ).replace("sl","SL")
-            elif mtype in [ "roofit", "full_roofit" ]:
-                ## the stat model is a roofit workspace, not pyhf
-                ver = "roofit"
+            ver = statModelLabel ( model_types, validationPlot.expRes, srSetName )
         subtitle = f"{ver} combining {len(validationPlot.expRes.datasets)} SRs: "
     seen = set()
     for dataset in validationPlot.expRes.datasets:
