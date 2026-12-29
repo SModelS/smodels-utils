@@ -195,6 +195,7 @@ def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
             "sort_within_segments": False, "guess_blueband": True,
             "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
             "style": "default", "remove_segments": None,
+            "origValidationFolder": "validation", # folder of the reference analysis
             "show_points": False, "pdf_also": False }
     #pp_specific_options["logy" ] = True
     #pp_specific_options["logymin" ] = .3
@@ -597,8 +598,13 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
             if p1 > 0:
                 folder1 = folder1[p1+1:]
             options["folder1"]="validation"
-    if "origValidationFolder" in opts:
-        options["folder2"] = opts["origValidationFolder"]
+    ## the [drawPaperPlot] section also carries the origValidationFolder
+    ## entry: the folder of the reference analysis in which its validation
+    ## data (e.g. SModelS_ExclusionLines.json) lives
+    paperPlotOptions = { "origValidationFolder": "validation" }
+    if parser.has_section("drawPaperPlot"):
+        updateOptions ( paperPlotOptions, parser, "drawPaperPlot" )
+    options["folder2"] = paperPlotOptions["origValidationFolder"]
     options["comment"]=opts["ratio_comment"]
     sdbpath = _shortenHomePath ( dbpath )
     cmd = _ratioPlotCommand ( sdbpath, ana1, valfile1, ana2, valfile2, options )
@@ -1256,7 +1262,6 @@ if __name__ == "__main__":
                 "interpolationType": "cubic", ## interpolation type for matplotlib plots (linear, nearest, cubic)
                 "ncpus": -4, ## number of processes, if zero or negative, subtract that number from number of cores on the machine.
                 "createSModelSExclJson": True, #create SModelS Exclusion JSON file, similar to offical exclusion_lines.json file
-                "origValidationFolder": "validation", # folder for the -orig info for ratio- and red-black plots
                 "errorsForR": True, # for the expected UL values, do we want a one-sigma band?
                 "nnErrors": False, # shall we get the heteroskedastic errors?
                 "removeMLModels": False, # remove existing ML models, run with full models instead

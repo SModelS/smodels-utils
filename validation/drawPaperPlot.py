@@ -1303,8 +1303,8 @@ class PaperPlot:
             cr_is = "orig"
 
         origValidationFolder = validationFolder
-        if "origValidationFolder" in self.general_options:
-            origValidationFolder = self.general_options["origValidationFolder"]
+        if "origValidationFolder" in self.specific_options:
+            origValidationFolder = self.specific_options["origValidationFolder"]
 
         orig_excl = None
         if anaDir != origDir and os.path.exists ( origDir ):
@@ -1692,7 +1692,6 @@ def defaultGeneralOptions () -> dict:
              "interpolationType": "cubic", # interpolation type for matplotlib plots
              "ncpus": -4, # number of processes; zero or negative subtracts from nCPU
              "createSModelSExclJson": True, # create SModelS exclusion JSON file
-             "origValidationFolder": "validation", # folder for the -orig information
              "errorsForR": False, # one-sigma band for expected UL values
              "nnErrors": False, # get the heteroskedastic errors
              "removeMLModels": False, # remove existing ML models, use full models
@@ -1710,6 +1709,7 @@ def defaultSpecificOptions () -> dict:
              "guess_blueband": True,
              "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
              "style": "default", "remove_segments": None,
+             "origValidationFolder": "validation", # folder for the -orig information
              "show_points": False, "pdf_also": False }
 
 
