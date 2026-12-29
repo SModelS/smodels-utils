@@ -1,5 +1,3 @@
-# validation
-
 <div align="center">
   <img src="validation_logo.png" alt="SModelS validation" width="720">
 </div>
