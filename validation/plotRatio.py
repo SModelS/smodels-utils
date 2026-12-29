@@ -235,7 +235,10 @@ def guessLabel ( label : Optional[str], anaId1 : str, anaId2 : str,
                 label = "NN"
                 break
     if anaId1 in anaId2:
-        label = anaId2.lower()
+        ## my id is contained in the other's id, i.e. this is the base
+        ## result (e.g. the plain upper limit map) while the other one
+        ## is a variant of it, e.g. <anaId1>-ha. label it as UL result
+        label = "ul"
     if anaId2 == f"{anaId1}-eff":
         label = "ul"
     if anaId2 == f"{anaId1}-orig":
