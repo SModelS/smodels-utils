@@ -24,7 +24,8 @@ from scipy.spatial import QhullError
 from smodels_utils.helper import prettyDescriptions
 from smodels_utils.helper.terminalcolors import *
 from smodels_utils.helper.various import getValidationDataPathName
-from validation.plottingFuncs import convertNewAxes, statModelLabelFromFileName
+from validation.plottingFuncs import convertNewAxes, statModelLabelFromFileName, \
+        checkKfactors
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
        mergeValidationData, intifyAxesTitle
 import validationHelpers
@@ -404,6 +405,10 @@ def draw ( options : dict ) -> None:
         return
     # print ( f"[plotRatio] plotting ratio for {ipath1} vs {ipath2}" )
     content2 = mergeValidationData ( contents )
+    ## the entries of each of the two validations that get compared here
+    ## have to be based on the same k-factors
+    checkKfactors ( content1.get ( "data", [] ), analysis1, valfile1 )
+    checkKfactors ( content2.get ( "data", [] ), analysis2, valfile2 )
     if _delegateTo1DRatio ( [ content1, content2 ], options ):
         return
 

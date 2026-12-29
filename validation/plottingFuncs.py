@@ -18,6 +18,7 @@ from smodels.base.physicsUnits import fb, GeV, pb
 from smodels.experiment.txnameObj import TxNameData
 from smodels_utils.dataPreparation.massPlaneObjects import MassPlane
 from smodels_utils.helper.prettyDescriptions import prettyTxname
+from smodels_utils.helper.terminalcolors import RED, RESET
 from validationHelpers import getAxisType, prettyAxes
 import numpy as np
 
@@ -248,6 +249,30 @@ def statModelLabelFromFileName ( filename : str ) -> str:
     if filename.endswith ( ".root" ): return "roofit"
     if filename.endswith ( ".onnx" ): return "NN"
     return "pyhf"
+
+def checkKfactors ( data : list, anaId : str = "", txname : str = "" ) -> None:
+    """ check that the k-factors of the different entries of a validation
+        data set (i.e. of a single plot) agree -- else the plot is based on
+        inconsistent signal strengths. issue a big fat warning if the
+        k-factors differ by more than 1e-5 in relative values.
+    :param data: the entries of the validation data (list of dictionaries)
+    :param anaId: analysis id, for the warning message
+    :param txname: txname, for the warning message """
+    kfac = None
+    for pt in data:
+        if "kfactor" not in pt or pt["kfactor"] is None: continue
+        k = float ( pt["kfactor"] )
+        if kfac == None:
+            kfac = k
+            continue
+        if abs ( k - kfac ) > 1e-5 * abs ( kfac ):
+            print ( f"{RED}********************************************************************{RESET}" )
+            print ( f"{RED}*** BIG FAT WARNING: the k-factors of the different entries of{RESET}" )
+            print ( f"{RED}*** {anaId}/{txname} differ: {kfac} vs {k}. The entries of this{RESET}" )
+            print ( f"{RED}*** plot are based on inconsistent signal strengths!{RESET}" )
+            print ( f"{RED}********************************************************************{RESET}" )
+            return
+
 
 def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
     """ get the description of the dataset that appears as a subtitle

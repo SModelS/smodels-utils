@@ -18,7 +18,7 @@ from smodels_utils.helper.prettyDescriptions import prettyDecay
 from smodels_utils.helper.terminalcolors import *
 from validationHelpers import getAxisType, prettyAxes, axisV2ToV3, getNiceAxes, \
         intifyAxesTitle
-from plottingFuncs import statModelLabel
+from plottingFuncs import statModelLabel, checkKfactors
 
 from typing import Union, Optional, Tuple
 
@@ -1251,6 +1251,9 @@ class PaperPlot:
             anaDir = anaDir[:-10]
             validationFolder = f"validation/{validationFolder}"
         txname = validationPlot.txName
+        ## the entries of the validation this red-black plot is based on
+        ## have to be based on the same k-factors
+        checkKfactors ( validationPlot.data, analysis, txname )
         axes = validationPlot.axes
         eval_axes = False
         saxes = str(axes).replace(" ","").replace("'","")
