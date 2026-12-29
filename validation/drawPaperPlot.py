@@ -1127,6 +1127,10 @@ class PaperPlot:
                     if mtype == "onnx":
                         ver = "(nn)"
                         break
+                    if mtype in [ "roofit", "full_roofit" ]:
+                        ## the stat model is a roofit workspace, not pyhf
+                        ver = "(roofit)"
+                        break
         g_dict = {}
         if hasattr ( gI, "regionMappings" ):
             for label,region in gI.regionMappings.items():

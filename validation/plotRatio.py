@@ -245,6 +245,16 @@ def guessLabel ( label : Optional[str], anaId1 : str, anaId2 : str,
         label = "ul"
     if "-orig" in anaId1:
         label = "pyhf"
+        ## the -orig result is not necessarily pyhf-based; check the
+        ## statistical model the validation data was produced with
+        for c in content1["data"]:
+            if "StatModel" in c:
+                sm = c["StatModel"]
+                if sm.endswith(".root"):
+                    label = "roofit"
+                elif sm.endswith(".onnx"):
+                    label = "NN"
+                break
     if anaId2 == f"{anaId1}-agg":
         label = "ul"
     if anaId2 == anaId1:

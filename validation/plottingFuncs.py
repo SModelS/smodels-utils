@@ -229,15 +229,20 @@ def getDatasetDescription ( validationPlot, maxLength : int = 100 ) -> str:
     gI = validationPlot.expRes.globalInfo
 
     if hasattr ( gI, "statModels" ) and validationPlot.combine == True:
-        ## pyhf combination
+        ## stat model combination. the label depends on the kind of
+        ## statistical model: onnx neural networks, pyhf workspaces,
+        ## roofit workspaces, or SModelS covariance matrices
         ver = "pyhf"
         for srSetName,model_types in gI.statModels.items():
             model_type = model_types[0]
             mtype = model_type[0]
             if mtype == "onnx":
                 ver = "NN"
-            if mtype == "sl":
+            elif mtype == "sl":
                 ver = validationPlot.expRes.typeOfStatsModel(srSetName, specifySL=True ).replace("sl","SL")
+            elif mtype in [ "roofit", "full_roofit" ]:
+                ## the stat model is a roofit workspace, not pyhf
+                ver = "roofit"
         subtitle = f"{ver} combining {len(validationPlot.expRes.datasets)} SRs: "
     seen = set()
     for dataset in validationPlot.expRes.datasets:
