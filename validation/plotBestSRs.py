@@ -14,8 +14,8 @@ import glob, os, subprocess, sys, time
 import numpy
 import warnings
 
-from smodels_utils.helper.various import getPathName, getExclusionCurvesFor, \
-        pngMetaInfo
+from smodels_utils.helper.various import getPathName, getValidationDataPathName, \
+        getExclusionCurvesFor, pngMetaInfo
 from smodels_utils.helper import prettyDescriptions
 from smodels_utils.helper.terminalcolors import *
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
@@ -55,12 +55,14 @@ def convertNewAxes ( newa : Union[list,dict] ) -> Optional[list]:
     return None
 
 def fetchContent ( validationfiles : str, dbpath : str,
-        analysis : str ) -> Optional[dict]:
+        analysis : str, validationfolder : str = "validation" ) -> Optional[dict]:
     """ fetch and merge the contents of the validation files
 
     :param validationfiles: comma-separated list of validation file names
     :param dbpath: path to the database
     :param analysis: name of the analysis
+    :param validationfolder: name of the folder in the analysis directory
+                             that stores the validation files
     :returns: dict with the keys "data", "line", "txnames", "axis", and
               "options"; None if no sms path could be found
     """
@@ -78,7 +80,8 @@ def fetchContent ( validationfiles : str, dbpath : str,
         if "_combined" in validationfile:
             _print ( f"weird validationfile is {validationfile}, ie with "
                      f"'combined' in the file name. You sure it is the right one?" )
-        ipath = getPathName ( dbpath, analysis, validationfile )
+        ipath = getValidationDataPathName ( dbpath, analysis, validationfile,
+                validationfolder )
         _print ( f"querying {ipath}" )
         p1 = validationfile.find ( "_" )
         topo = validationfile[:p1]
@@ -311,8 +314,11 @@ plotDefaults : Dict[str,Any] = {
     ## upper bound on the y axis, None for the range in the ini file
     "max_y": None,
     ## name of outputfile, using @a, @t, and @r to stand for
-    ## analysis, topology, and rank, respectively
-    "outputfile": "./@rSR_@a_@t.png",
+    ## analysis, topology, and rank, respectively; None means
+    ## './<validationfolder>/@rSR_@a_@t.png'
+    "outputfile": None,
+    ## folder in the analysis directory that stores the validation files
+    "validationfolder": "validation",
     ## user-specified colors, None for defaults
     "defcolors": None,
     ## draw best (rank=1), or second best, or ...
@@ -361,11 +367,14 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
      'max_x' (upper bound on the x axis, None for the range in the ini
      file), 'max_y' (upper bound on the y axis, None for the range in
      the ini file), 'outputfile' (name of outputfile, using @a, @t, and
-     @r to stand for analysis, topology, and rank, respectively),
-     'defcolors' (user-specified colors, None for defaults), 'rank'
+     @r to stand for analysis, topology, and rank, respectively; None
+     defaults to './<validationfolder>/@rSR_@a_@t.png'), 'defcolors'
+     (user-specified colors, None for defaults), 'rank'
      (draw best (rank=1), or second best, or ...), 'nmax' (maximum SRs
      to draw, 6 by default), 'show' (show plot in the terminal, kitty
-     only), 'validationPlot' (if given, use its axes description on the
+     only), 'validationfolder' (name of the folder in the analysis
+     directory that stores the validation files), 'validationPlot' (if
+     given, use its axes description on the
      plot), 'axesLabel' (description of the axes, printed in the top
      right corner; if given, it overrides the one extracted from
      'validationPlot'), 'logo' (if true, stamp the SModelS logo in the
@@ -378,7 +387,10 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
     validationfiles : str = params["validationfiles"]
     max_x : Optional[float] = params["max_x"]
     max_y : Optional[float] = params["max_y"]
-    outputfile : str = params["outputfile"]
+    outputfile : Optional[str] = params["outputfile"]
+    validationfolder : str = params["validationfolder"]
+    if outputfile is None: ## per default, store the plot in the validation folder
+        outputfile = f"./{validationfolder}/@rSR_@a_@t.png"
     defcolors : Union[None,list,str] = params["defcolors"]
     rank : int = params["rank"]
     nmax : int = params["nmax"]
@@ -387,7 +399,8 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
     axesLabel : Optional[str] = params["axesLabel"]
     logo : bool = params["logo"]
     plt.clf()
-    content = fetchContent ( validationfiles, dbpath, analysis )
+    content = fetchContent ( validationfiles, dbpath, analysis,
+             validationfolder )
     if content is None:
         _print ( "got no content: returning" )
         return None
@@ -450,6 +463,9 @@ def plot( params : Optional[dict] = None ) -> Optional[str]:
     plt.text(.03,.975,txStr,transform=fig.transFigure, fontsize=9 )
     _print ( f"plotting {analysis} ({shortTxName ( txnames )})" )
     fname = _outputFileName ( outputfile, analysis, txnames, rank )
+    outdir = os.path.dirname ( fname )
+    if outdir and not os.path.exists ( outdir ):
+        os.makedirs ( outdir )
     _print ( f"saving to {YELLOW}{fname}{RESET}" )
     metadata = pngMetaInfo()
     dpi = 300
@@ -535,8 +551,11 @@ def main() -> None:
             help=f"validation file(s), comma separated within string [{plotDefaults['validationfiles']}]",
             type=str, default=plotDefaults["validationfiles"] )
     argparser.add_argument ( "-o", "--outputfile",
-            help=f"output file, replacing @a and @t with analysis and topo name [{plotDefaults['outputfile']}]",
+            help="output file, replacing @a and @t with analysis and topo name; per default stored in the validation folder ['./<validationfolder>/@rSR_@a_@t.png']",
             type=str, default=plotDefaults["outputfile"] )
+    argparser.add_argument ( "--validationfolder",
+            help=f"folder in the analysis directory that stores the validation files [{plotDefaults['validationfolder']}]",
+            type=str, default=plotDefaults["validationfolder"] )
     argparser.add_argument ( "-A", "--axesLabel",
             help="description of the axes, printed in the top right corner; overrides the one from the validation plot [None]",
             type=str, default=plotDefaults["axesLabel"] )
@@ -567,6 +586,7 @@ def main() -> None:
                                  "validationfiles": valfile,
                                  "max_x": args.max_x, "max_y": args.max_y,
                                  "outputfile": args.outputfile,
+                                 "validationfolder": args.validationfolder,
                                  "defcolors": args.colors,
                                  "rank": args.rank, "nmax": args.nmax,
                                  "show": args.show,
@@ -579,6 +599,7 @@ def main() -> None:
                          "validationfiles": args.validationfiles,
                          "max_x": args.max_x, "max_y": args.max_y,
                          "outputfile": args.outputfile,
+                         "validationfolder": args.validationfolder,
                          "defcolors": args.colors,
                          "rank": args.rank, "nmax": args.nmax,
                          "show": args.show,

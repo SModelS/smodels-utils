@@ -500,7 +500,7 @@ def _ratioPlotCommand ( sdbpath : str, ana1 : str, valfile1 : str,
 
 def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
         output : str, rank : int, nmax : int, validationPlot,
-        logo : bool = False ) -> str:
+        logo : bool = False, validationfolder : str = "validation" ) -> str:
     """ assemble a plotBestSRs.py command line, that reproduces the
     bestSR plot pixel by pixel
     :param dbpath: path to the database
@@ -514,6 +514,8 @@ def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
      pixel-equivalent to the one runValidation produces
     :param logo: if true, hand over -l, so that the CLI-drawn plot also
      carries the SModelS logo
+    :param validationfolder: name of the folder in the analysis directory
+     that stores the validation files
     :returns: the command line, as a string
     """
     cmd = f"./plotBestSRs.py -d {dbpath} -a {ana} -v {valfile} -o {shlex.quote ( output )} -r {rank} -n {nmax}"
@@ -521,6 +523,8 @@ def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
         cmd += f" --axesLabel {shlex.quote ( prettyAxes ( validationPlot ) )}"
     if logo:
         cmd += " -l"
+    if validationfolder and validationfolder != "validation":
+        cmd += f" --validationfolder {shlex.quote ( validationfolder )}"
     return cmd
 
 def referenceOptions ( ) -> dict:
@@ -696,15 +700,17 @@ def checkForBestSRPlots ( expRes, txname : str, ax, db, combine : bool,
     output = f"{os.path.dirname(datafile)}/bestSR_{txname}_{saxes}.png"
     logger.info ( f"saving bestSR plot to {YELLOW}{output}{RESET}" )
     logo = opts.get ( "addLogo", False )
+    validationfolder = opts.get ( "validationFolder", "validation" )
     sdbpath = _shortenHomePath ( dbpath )
     cmd = _bestSRPlotCommand ( sdbpath, ana, valfile, output, rank, nmax,
-            validationPlot, logo = logo )
+            validationPlot, logo = logo,
+            validationfolder = validationfolder )
     print ( f"[runValidation] {cmd}" )
     from plotBestSRs import plot
     plot( { "dbpath": dbpath, "analysis": ana, "validationfiles": valfile,
             "outputfile": output, "rank": rank, "nmax": nmax,
             "show": opts["show"], "validationPlot": validationPlot,
-            "logo": logo } )
+            "logo": logo, "validationfolder": validationfolder } )
     return True
 
 def copyParfileToValidationDir ( parfile : Optional[str], expRes,
