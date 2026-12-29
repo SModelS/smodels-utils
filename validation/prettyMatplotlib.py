@@ -791,12 +791,16 @@ def createPrettyPlot( validationPlot,silentMode : bool , options : dict,
     #print ( "before" )
     # pprint ( xs, ys, T ) #, xrange=(500,1000), yrange=(800,900) )
     T = interpolateOverMissing ( xs, ys, T, float("nan"), interpolation )
-    vT = interpolateOverMissing ( xs, ys, T, -10., interpolation )
-    vT_p1 = interpolateOverMissing ( xs, ys, T_p1, -10., interpolation )
-    vT_m1 = interpolateOverMissing ( xs, ys, T_m1, -10., interpolation )
-    eT = interpolateOverMissing ( xs, ys, eT, -10., interpolation )
-    eT_p1 = interpolateOverMissing ( xs, ys, eT_p1, -10., interpolation )
-    eT_m1 = interpolateOverMissing ( xs, ys, eT_m1, -10., interpolation )
+    ## fill with nan, not -10: a constant fill outside the convex hull of the
+    ## validation points makes the level-1 contour run along the hull boundary
+    ## (the edges of the diagonal band), passing over deeply excluded points
+    ## and making the heatmap look shifted with respect to the scatter plots.
+    vT = interpolateOverMissing ( xs, ys, T, float("nan"), interpolation )
+    vT_p1 = interpolateOverMissing ( xs, ys, T_p1, float("nan"), interpolation )
+    vT_m1 = interpolateOverMissing ( xs, ys, T_m1, float("nan"), interpolation )
+    eT = interpolateOverMissing ( xs, ys, eT, float("nan"), interpolation )
+    eT_p1 = interpolateOverMissing ( xs, ys, eT_p1, float("nan"), interpolation )
+    eT_m1 = interpolateOverMissing ( xs, ys, eT_m1, float("nan"), interpolation )
     ax = plt.gca()
     fig = plt.gcf()
     if logY:
