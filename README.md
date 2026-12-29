@@ -45,7 +45,6 @@ The current main branch is intended to work with **SModelS 3.x**.
 | [./icons](./icons/) | icons for the Feynman graphs (and the SModelS logo) |
 | [./lhe](./lhe/) | sample LHE event files |
 | [./lhada](./lhada/) | code and files related to LHADA |
-| [./log](./log/) | log output |
 | [./machineLearning](./machineLearning/) | toy machine-learning studies |
 | [./mcmc](./mcmc/) | code about MCMC walks in model space |
 | [./ml](./ml/) | neural-network experiments for cross-section and likelihood predictions |
@@ -60,7 +59,6 @@ The current main branch is intended to work with **SModelS 3.x**.
 | [./stats_ml](./stats_ml/) | statistics and machine-learning studies |
 | [./symbolic](./symbolic/) | first attempts at symbolically regressing the SModelS database |
 | [./test](./test/) | the test suite: run it via [./test/runCompleteTestSuite.py](./test/runCompleteTestSuite.py) |
-| [./tinydb](./tinydb/) | an ultra-small test database |
 | [./truncated_gaussians](./truncated_gaussians/) | studies on truncated-Gaussian likelihood approximations |
 | [./validation](./validation/) | validation of the SModelS databases (see [Validation](https://smodels.github.io/docs/Validation)) |
 
