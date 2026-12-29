@@ -189,13 +189,18 @@ def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
     valPlot = getValPlotObj ( expRes, txnameStr, axes = axes , db=db,
             slhadir = None, options = options, kfactor=kfactor,
             namedTarball = namedTarball, keep = keep, combine = combine )
+    ## the [reference] section of the ini file defines the reference result
+    ## the red-black paper plot is based on: which analysis to compare
+    ## against (referenceId), and where its validation data lives
+    refOpts = referenceOptions ( )
     pp_specific_options = { "enable": True, "drawbestsr": False, "drawobsofficialpm1": False,
             "drawexpofficialpm1": True, "drawobspm1": False,
             "title_fontsize": 12, "sort_segments": True,
             "sort_within_segments": False, "guess_blueband": True,
             "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
             "style": "default", "remove_segments": None,
-            "origValidationFolder": "validation", # folder of the reference analysis
+            "referenceId": refOpts["referenceId"], # which analysis to compare against ([reference] section)
+            "referenceValidationFolder": refOpts["referenceValidationFolder"], # folder of its validation data
             "show_points": False, "pdf_also": False }
     #pp_specific_options["logy" ] = True
     #pp_specific_options["logymin" ] = .3
@@ -518,6 +523,18 @@ def _bestSRPlotCommand ( dbpath : str, ana : str, valfile : str,
         cmd += " -l"
     return cmd
 
+def referenceOptions ( ) -> dict:
+    """ the [reference] section of the ini file defines the reference
+        result that the ratio plots (checkForRatioPlots) and the red-black
+        paper plots (drawPaperPlot) are based on: which analysis to compare
+        against (referenceId, "auto" means autodetect the -orig variant),
+        and in which folder of that analysis the validation data lives
+        (referenceValidationFolder) """
+    ret = { "referenceId": "auto", "referenceValidationFolder": "validation" }
+    if parser.has_section("reference"):
+        updateOptions ( ret, parser, "reference" )
+    return ret
+
 def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
         opts : dict, datafile : str, axis ) -> bool:
     """ check if we should plot a ratio plot. plot, if we should
@@ -530,13 +547,14 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     ## the [ratioPlot] section of the ini file gets passed on to
     ## plotRatio.py, in analogy to how the [drawPaperPlot] section gets
     ## passed on to drawPaperPlot.py. The <enable> entry switches the
-    ## ratio plots on or off, the <referenceId> entry selects the
-    ## analysis we compare against, see below.
-    ratioPlotOptions = { "enable": True, "referenceId": "auto" }
+    ## ratio plots on or off. The analysis we compare against is given
+    ## by the [reference] section, see below.
+    ratioPlotOptions = { "enable": True }
     if parser.has_section("ratioPlot"):
         updateOptions ( ratioPlotOptions, parser, "ratioPlot" )
     if not ratioPlotOptions["enable"]:
         return False
+    refOpts = referenceOptions ( )
     axis = _axisFileStem ( axis )
     if not combine: # if it isnt a combination, we dont want a ratio plot
         return False
@@ -564,12 +582,13 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
                 "addLogo": opts.get ( "addLogo", False ) }
     ## hand the [ratioPlot] entries over to plotRatio.py
     options.update ( ratioPlotOptions )
-    referenceId = ratioPlotOptions["referenceId"]
+    referenceId = refOpts["referenceId"]
     if referenceId not in [ None, "", "auto" ]:
-        ## the reference analysis is given explicitly in the ini file,
-        ## e.g. referenceId = CMS-SUS-18-004: compare against the upper
-        ## limit results in that folder, not the efficiency map results
-        ## in the <anaId>-orig folder. This overrides the autodetection.
+        ## the reference analysis is given explicitly in the [reference]
+        ## section of the ini file, e.g. referenceId = CMS-SUS-18-004:
+        ## compare against the upper limit results in that folder, not the
+        ## efficiency map results in the <anaId>-orig folder. this
+        ## overrides the autodetection below.
         ana2 = referenceId
         valfile2 = valfile1.replace ( "_combined", "" )
     else:
@@ -598,13 +617,9 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
             if p1 > 0:
                 folder1 = folder1[p1+1:]
             options["folder1"]="validation"
-    ## the [drawPaperPlot] section also carries the origValidationFolder
-    ## entry: the folder of the reference analysis in which its validation
-    ## data (e.g. SModelS_ExclusionLines.json) lives
-    paperPlotOptions = { "origValidationFolder": "validation" }
-    if parser.has_section("drawPaperPlot"):
-        updateOptions ( paperPlotOptions, parser, "drawPaperPlot" )
-    options["folder2"] = paperPlotOptions["origValidationFolder"]
+    ## folder2 is the folder of the reference analysis in which its
+    ## validation data lives, given by the [reference] section
+    options["folder2"] = refOpts["referenceValidationFolder"]
     options["comment"]=opts["ratio_comment"]
     sdbpath = _shortenHomePath ( dbpath )
     cmd = _ratioPlotCommand ( sdbpath, ana1, valfile1, ana2, valfile2, options )

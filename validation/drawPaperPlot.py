@@ -1296,23 +1296,33 @@ class PaperPlot:
                 bestSR = False
                 # self.error ( f"not drawing plot" )
                 # return
-        origDir = anaDir.replace("-eff","-CR")
-        cr_is = "CR"
-        if not os.path.exists ( origDir ):
-            origDir = anaDir.replace("-eff","-orig")
+        ## the analysis the red-black plot is based on: if referenceId is
+        ## given explicitly in the [reference] section of the ini file, use
+        ## that folder, overriding the -CR/-orig autodetection below.
+        ## otherwise autodetect the reference as the -CR or -orig variant
+        ## of this analysis
+        referenceId = self.specific_options.get ( "referenceId", "auto" )
+        if referenceId not in [ None, "", "auto" ]:
+            origDir = os.path.join ( os.path.dirname ( anaDir ), referenceId )
             cr_is = "orig"
+        else:
+            origDir = anaDir.replace("-eff","-CR")
+            cr_is = "CR"
+            if not os.path.exists ( origDir ):
+                origDir = anaDir.replace("-eff","-orig")
+                cr_is = "orig"
 
-        origValidationFolder = validationFolder
-        if "origValidationFolder" in self.specific_options:
-            origValidationFolder = self.specific_options["origValidationFolder"]
+        referenceValidationFolder = validationFolder
+        if "referenceValidationFolder" in self.specific_options:
+            referenceValidationFolder = self.specific_options["referenceValidationFolder"]
 
         orig_excl = None
         if anaDir != origDir and os.path.exists ( origDir ):
-            orig_excl = self.getCurveFromJson (origDir, origValidationFolder,
+            orig_excl = self.getCurveFromJson (origDir, referenceValidationFolder,
                     txname, typ="comb", axes=axes, eval_axes=eval_axes )
             if offshell:
                 orig_excl_off = self.getCurveFromJson( origDir,
-                    origValidationFolder, txnameOff, typ="comb", axes=axes,
+                    referenceValidationFolder, txnameOff, typ="comb", axes=axes,
                     eval_axes = True )
                 orig_excl = self.addOffshell ( orig_excl, orig_excl_off )
             self.pprint ( f"found curve for {origDir}!" )
@@ -1709,7 +1719,8 @@ def defaultSpecificOptions () -> dict:
              "guess_blueband": True,
              "max_y": "auto", "min_y": "auto", "min_x": "auto", "max_x": "auto",
              "style": "default", "remove_segments": None,
-             "origValidationFolder": "validation", # folder for the -orig information
+             "referenceId": "auto", # which analysis to compare against ([reference] section)
+             "referenceValidationFolder": "validation", # folder of its validation data
              "show_points": False, "pdf_also": False }
 
 
