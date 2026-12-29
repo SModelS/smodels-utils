@@ -28,7 +28,7 @@ from validation.plottingFuncs import convertNewAxes, statModelLabelFromFileName
 from validation.validationHelpers import getValidationFileContent, shortTxName, \
        mergeValidationData, intifyAxesTitle
 import validationHelpers
-from validationHelpers import getAxisType, axisV2ToV3
+from validationHelpers import getAxisType, axisV2ToV3, evalStr
 
 from typing import Optional, Tuple, Union
 
@@ -448,8 +448,7 @@ def draw ( options : dict ) -> None:
                 ul = point["UL"]
             # print ( f"[plotRatio] axes {axes_} list {axes} hash {h} ul {ul}" )
         if ul in point and point[ul] != None:
-            if type(point[ul])==str:
-                point[ul]=eval(point[ul])
+            point[ul] = evalStr ( point[ul] )
             rs[ h ] = point["signal"] / point[ ul ]
         if "efficiency" in point and point["efficiency"] != None:
             effs[ h ] = point["efficiency"]

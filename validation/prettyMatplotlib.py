@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 from smodels.base.physicsUnits import fb, GeV, pb
 from smodels_utils.dataPreparation.massPlaneObjects import MassPlane
 from smodels_utils.helper.prettyDescriptions import prettyTxname
-from validationHelpers import prettyAxes, intifyAxesTitle
+from validationHelpers import prettyAxes, intifyAxesTitle, evalStr
 import matplotlib.ticker as ticker
 from matplotlib.pyplot import contour
 from smodels_utils.helper.terminalcolors import *
@@ -598,18 +598,15 @@ def createPrettyPlot( validationPlot,silentMode : bool , options : dict,
         r_p1, r_m1 = float("nan"), float("nan")
         if not "error" in pt.keys():
             if pt["UL"]!=None:
-                if type(pt["UL"])==str:
-                    # for float("inf"), float("nan")
-                    pt["UL"]=eval(pt["UL"])
+                ## for float("inf"), float("nan")
+                pt["UL"]=evalStr ( pt["UL"] )
                 if "UL_p1" in pt and pt["UL_p1"] != None and pt["UL_p1"] > 0.:
                     r_p1 = pt['signal']/pt ['UL_p1']
                 if "UL_m1" in pt and pt["UL_m1"] != None and pt["UL_m1"] > 0.:
                     r_m1 = pt['signal']/pt ['UL_m1']
                 r = pt['signal']/pt ['UL']
             if "eUL" in pt:
-                if type(pt["eUL"])==str:
-                    # for float("inf"), float("nan")
-                    pt["eUL"]=eval(pt["eUL"])
+                pt["eUL"]=evalStr ( pt["eUL"] )
                 if pt["eUL"] != None and pt["eUL"] > 0.:
                     hasExpected = True
                     rexp = pt['signal']/pt ['eUL']

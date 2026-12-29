@@ -32,7 +32,7 @@ from smodels_utils.helper.terminalcolors import *
 from smodels.base.smodelsLogging import logger
 from smodels.experiment.databaseObj import Database
 from smodels_utils.helper.various import round_to_n
-from validationHelpers import getAxisType, axisV2ToV3
+from validationHelpers import getAxisType, axisV2ToV3, evalStr
 
 #logger = logging.getLogger(__name__)
 #logger.setLevel(level=logging.INFO)
@@ -389,6 +389,9 @@ class ValidationObjsBase():
                  'UL': expRes['upper limit (fb)'],
                  'condition': expRes['maxcond'],
                  'dataset': expRes['DataSetID'] }
+        ## the observed r-value, i.e. signal/UL, as reported by SModelS
+        r = evalStr ( expRes["r"] )
+        Dict['r']=r
         if "nll_min" in expRes and "nll" in expRes:
             for i in [ "nll", "nll_SM", "nll_min", \
                        "nllA", "nllE", "nllEA", "eULpre", \
@@ -414,36 +417,25 @@ class ValidationObjsBase():
             if expRes["l_SM"]>0.:
                 nll_SM = round_to_n ( - np.log ( expRes['l_SM'] ), 4 )
             Dict['nll_SM']= nll_SM
-        eul = expRes["expected upper limit (fb)"]
-        oul = expRes["upper limit (fb)"]
-        er = expRes["r_expected"]
-        r = expRes["r"]
-        if type(eul)==str:
-            eul=eval(eul)
+        eul = evalStr ( expRes["expected upper limit (fb)"] )
+        oul = evalStr ( expRes["upper limit (fb)"] )
+        er = evalStr ( expRes["r_expected"] )
         if 'r_expected_p1' in expRes:
-            er_p1 = expRes["r_expected_p1"]
-            if type(er_p1)==str:
-                er_p1=eval(er_p1)
+            er_p1 = evalStr ( expRes["r_expected_p1"] )
             if er > 0.:
                 Dict['eUL_m1']=round_to_n ( eul / er * er_p1, 5 )
         if 'r_expected_m1' in expRes:
-            er_m1 = expRes["r_expected_m1"]
-            if type(er_m1)==str:
-                er_m1=eval(er_m1)
+            er_m1 = evalStr ( expRes["r_expected_m1"] )
             if er > 0.:
                 Dict['eUL_p1']=round_to_n ( eul / er * er_m1, 5 )
         if 'r_nn_p1' in expRes:
-            r_p1 = expRes["r_nn_p1"]
-            if type(r_p1)==str:
-                r_p1=eval(r_p1)
+            r_p1 = evalStr ( expRes["r_nn_p1"] )
             if r > 0.:
                 Dict['UL_p1']=round_to_n ( oul / r * r_p1, 5 )
         if 'r_nn_m1' in expRes:
-            er_m1 = expRes["r_nn_m1"]
-            if type(er_m1)==str:
-                er_p1=eval(er_m1)
+            r_m1 = evalStr ( expRes["r_nn_m1"] )
             if r > 0.:
-                Dict['UL_m1']=round_to_n ( oul / r * er_m1, 5 )
+                Dict['UL_m1']=round_to_n ( oul / r * r_m1, 5 )
         if 'expected upper limit (fb)' in expRes:
             Dict['eUL']=expRes["expected upper limit (fb)"]
             drawExpected = self.options["drawExpected"]

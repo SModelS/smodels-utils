@@ -21,7 +21,7 @@ from plottingFuncs import getGridPoints, yIsLog, getFigureUrl, \
          getDatasetDescription, getAxisRange, isWithinRange, \
          filterWithinRanges
 from validationHelpers import widthOfStableParticles, getAxisType, prettyAxes, \
-        intifyAxesTitle
+        intifyAxesTitle, evalStr
 
 try:
     from smodels.theory.auxiliaryFunctions import unscaleWidth,rescaleWidth
@@ -102,6 +102,8 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         if pt["UL"] == None:
             logger.debug ( f"No upper limit for {pt}" )
             continue
+        ## ULs are sometimes written as strings in the validation data
+        pt["UL"] = evalStr ( pt["UL"] )
         countPts += 1
         if kfactor == None and "kfactor" in pt:
             kfactor = pt ['kfactor']

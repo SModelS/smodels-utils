@@ -46,6 +46,15 @@ def showPlot ( filename : str ) -> bool:
     return False
 
 
+def evalStr ( value ):
+    """ if value is a string, eval it and return the result -- ULs, r-values
+        and friends are sometimes written as strings in the validation data
+        (e.g. "inf" or "nan"); return it unchanged otherwise """
+    if isinstance ( value, str ):
+        return eval ( value )
+    return value
+
+
 def getAxisType ( axis : Union[Text,Dict,List] ) -> Union[Text,None]:
     """ determine whether a given axis is v2-type ([[x,y],[x,y]]) or v3-type
     { 0: x, 1: y }. FIXME shouldnt be needed once we completed migration to v3.
