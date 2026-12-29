@@ -46,7 +46,6 @@ The current main branch is intended to work with **SModelS 3.x**.
 | [./lhe](./lhe/) | sample LHE event files |
 | [./lhada](./lhada/) | code and files related to LHADA |
 | [./machineLearning](./machineLearning/) | toy machine-learning studies |
-| [./mcmc](./mcmc/) | code about MCMC walks in model space |
 | [./ml](./ml/) | neural-network experiments for cross-section and likelihood predictions |
 | [./pics](./pics/) | pictures, e.g. the banner above |
 | [./pyhfintegration](./pyhfintegration/) | work on integrating [pyhf](https://github.com/scikit-hep/pyhf) likelihoods into SModelS |
