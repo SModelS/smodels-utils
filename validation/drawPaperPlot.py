@@ -1692,7 +1692,6 @@ def defaultGeneralOptions () -> dict:
              "show": False, # show image after producing it?
              "interpolationType": "cubic", # interpolation type for matplotlib plots
              "ncpus": -4, # number of processes; zero or negative subtracts from nCPU
-             "drawPaperPlot": True, # draw the red-black paper plot
              "createSModelSExclJson": True, # create SModelS exclusion JSON file
              "origValidationFolder": "validation", # folder for the -orig information
              "errorsForR": False, # one-sigma band for expected UL values
@@ -1705,7 +1704,7 @@ def defaultGeneralOptions () -> dict:
 def defaultSpecificOptions () -> dict:
     """ the default PaperPlot-specific options; keep in sync with
     pp_specific_options in runValidation.py """
-    return { "drawbestsr": False, "drawobsofficialpm1": False,
+    return { "enable": True, "drawbestsr": False, "drawobsofficialpm1": False,
              "drawexpofficialpm1": True, "drawobspm1": False,
              "title_fontsize": 12, "sort_segments": True,
              "sort_within_segments": False,
@@ -1815,7 +1814,7 @@ def _drawPaperPlot ( valPlot, general_options : dict,
         specific_options : dict ) -> bool:
     """ draw the paper plot for an existing validation plot; this mirrors
     runValidation.drawPaperPlot """
-    if not general_options.get ( "drawPaperPlot", True ):
+    if not specific_options.get ( "enable", True ):
         return False
     axis = valPlot.niceAxes
     if not "y" in axis:

@@ -189,7 +189,7 @@ def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
     valPlot = getValPlotObj ( expRes, txnameStr, axes = axes , db=db,
             slhadir = None, options = options, kfactor=kfactor,
             namedTarball = namedTarball, keep = keep, combine = combine )
-    pp_specific_options = { "drawbestsr": False, "drawobsofficialpm1": False,
+    pp_specific_options = { "enable": True, "drawbestsr": False, "drawobsofficialpm1": False,
             "drawexpofficialpm1": True, "drawobspm1": False,
             "title_fontsize": 12, "sort_segments": True,
             "sort_within_segments": False, "guess_blueband": True,
@@ -312,7 +312,7 @@ def reproduceOneDCommand ( valPlot, options : dict ) -> str:
 def drawPaperPlot ( valPlot, general_options : dict,
        specific_options : dict ) -> bool:
     """ create the red-and-black paper plot, if requested and applicable """
-    if not general_options["drawPaperPlot"]:
+    if not specific_options.get ( "enable", True ):
         return False
     axis = valPlot.niceAxes
     if not "y" in axis:
@@ -1252,7 +1252,6 @@ if __name__ == "__main__":
                 "show": False, ## show image after producing it?
                 "interpolationType": "cubic", ## interpolation type for matplotlib plots (linear, nearest, cubic)
                 "ncpus": -4, ## number of processes, if zero or negative, subtract that number from number of cores on the machine.
-                "drawPaperPlot": True,  ##draw observed and expected exclusion SModelS contours for both bestSR and combined (if present)
                 "createSModelSExclJson": True, #create SModelS Exclusion JSON file, similar to offical exclusion_lines.json file
                 "origValidationFolder": "validation", # folder for the -orig info for ratio- and red-black plots
                 "errorsForR": True, # for the expected UL values, do we want a one-sigma band?
