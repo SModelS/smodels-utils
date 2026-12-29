@@ -1,5 +1,9 @@
 # validation
 
+<div align="center">
+  <img src="validation_logo.png" alt="SModelS validation" width="720">
+</div>
+
 A folder that contains everything needed for validating the SModelS
 databases: running SModelS over grids of SLHA files, comparing the
 results against the official experimental exclusions, and plotting
