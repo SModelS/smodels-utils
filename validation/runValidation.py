@@ -524,7 +524,15 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     :param datafile: validation file
     :returns: True, if ratioplots were created, else False
     """
-    if opts["ratioPlots"] == False:
+    ## the [ratioPlot] section of the ini file gets passed on to
+    ## plotRatio.py, in analogy to how the [drawPaperPlot] section gets
+    ## passed on to drawPaperPlot.py. The <enable> entry switches the
+    ## ratio plots on or off, the <referenceId> entry selects the
+    ## analysis we compare against, see below.
+    ratioPlotOptions = { "enable": True, "referenceId": "auto" }
+    if parser.has_section("ratioPlot"):
+        updateOptions ( ratioPlotOptions, parser, "ratioPlot" )
+    if not ratioPlotOptions["enable"]:
         return False
     axis = _axisFileStem ( axis )
     if not combine: # if it isnt a combination, we dont want a ratio plot
@@ -547,13 +555,6 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     ana2 = anaId # expRes.globalInfo.id
     saxes = _sanitizeAxisName ( axis )
     output = f"{os.path.dirname(datafile)}/ratios_{txname}_{saxes}.png"
-    ## the [ratioPlot] section of the ini file gets passed on to
-    ## plotRatio.py, in analogy to how the [drawPaperPlot] section gets
-    ## passed on to drawPaperPlot.py. The <referenceId> entry selects the
-    ## analysis we compare against, see below.
-    ratioPlotOptions = { "referenceId": "auto" }
-    if parser.has_section("ratioPlot"):
-        updateOptions ( ratioPlotOptions, parser, "ratioPlot" )
     options = { "show": opts["show"], "output": output,
                 "folder2": "validation",
                 "expectationType": opts.get ( "expectationType", "aposteriori" ) }
@@ -1211,7 +1212,6 @@ if __name__ == "__main__":
                 "style": "", # specify a plotting style, currently only
                 "plotInverse": False, # 1d plots only, plot ul(mu), not r
                 "limitsOnXSecs" : True, # 1d plots only, plot ul, not r
-                "ratioPlots": True, ## create ratioplots if possible
                 "bestSRPlots": True, ## create best SR plots if meaningful
                 "addLogo": True, ## add SModelS logo to 1D and bestSR plots (and reproduce commands)
                 # "" and "sabine" are known

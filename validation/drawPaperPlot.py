@@ -1659,7 +1659,6 @@ def defaultGeneralOptions () -> dict:
              "style": "", # specify a plotting style
              "plotInverse": False, # 1d plots only, plot ul(mu), not r
              "limitsOnXSecs": True, # 1d plots only, plot ul, not r
-             "ratioPlots": True, # create ratioplots if possible
              "bestSRPlots": True, # create best SR plots if meaningful
              "legendplacement": "automatic", # specify how the legend is placed
              "weightedAgreementFactor": False, # weight the points for the agreement factor?
