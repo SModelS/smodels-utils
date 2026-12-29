@@ -547,21 +547,39 @@ def checkForRatioPlots ( expRes, txname : str, ax, db, combine : bool,
     ana2 = anaId # expRes.globalInfo.id
     saxes = _sanitizeAxisName ( axis )
     output = f"{os.path.dirname(datafile)}/ratios_{txname}_{saxes}.png"
+    ## the [ratioPlot] section of the ini file gets passed on to
+    ## plotRatio.py, in analogy to how the [drawPaperPlot] section gets
+    ## passed on to drawPaperPlot.py. The <referenceId> entry selects the
+    ## analysis we compare against, see below.
+    ratioPlotOptions = { "referenceId": "auto" }
+    if parser.has_section("ratioPlot"):
+        updateOptions ( ratioPlotOptions, parser, "ratioPlot" )
     options = { "show": opts["show"], "output": output,
                 "folder2": "validation",
                 "expectationType": opts.get ( "expectationType", "aposteriori" ) }
-    ana2origtest = f"{os.path.dirname(datafile)}../../../{ana2}-orig"
-    ana2origtest = os.path.abspath ( ana2origtest )
-    if os.path.exists ( ana2origtest ) and not "-orig" in ana1:
-        ## if an -orig result exists with the same analysis id,
-        ## compare against that one!
-        ana2 = f"{ana2}-orig"
-        valfile2 = valfile1
-        options["label1"]="NN"
-        options["label2"]="original"
+    ## hand the [ratioPlot] entries over to plotRatio.py
+    options.update ( ratioPlotOptions )
+    referenceId = ratioPlotOptions["referenceId"]
+    if referenceId not in [ None, "", "auto" ]:
+        ## the reference analysis is given explicitly in the ini file,
+        ## e.g. referenceId = CMS-SUS-18-004: compare against the upper
+        ## limit results in that folder, not the efficiency map results
+        ## in the <anaId>-orig folder. This overrides the autodetection.
+        ana2 = referenceId
+        valfile2 = valfile1.replace ( "_combined", "" )
     else:
-        ana2 = ana2.replace("-orig","")
-        valfile2 = valfile1.replace("_combined","")
+        ana2origtest = f"{os.path.dirname(datafile)}../../../{ana2}-orig"
+        ana2origtest = os.path.abspath ( ana2origtest )
+        if os.path.exists ( ana2origtest ) and not "-orig" in ana1:
+            ## if an -orig result exists with the same analysis id,
+            ## compare against that one!
+            ana2 = f"{ana2}-orig"
+            valfile2 = valfile1
+            options["label1"]="NN"
+            options["label2"]="original"
+        else:
+            ana2 = ana2.replace("-orig","")
+            valfile2 = valfile1.replace("_combined","")
     #options["zmin"]=0.
     #options["zmax"]=2.
     import plotRatio
