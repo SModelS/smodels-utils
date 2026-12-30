@@ -165,8 +165,8 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
         set_ticks ( ticks )
         set_ticklabels ( ticklabels )
         ## move the cutoff label out of the way of its neighbour: for the
-        ## x axis into its own row below the regular tick labels, for the
-        ## y axis above the highest tick
+        ## x axis into its own row below the regular tick labels and a bit
+        ## further left, for the y axis above the highest tick
         ticktexts = ax.get_xticklabels() if axis == "x" \
                     else ax.get_yticklabels()
         for ticktext in ticktexts:
@@ -174,7 +174,7 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
                 continue
             x, y = ticktext.get_position()
             if axis == "x":
-                ticktext.set_position ( ( x, y - .04 ) )
+                ticktext.set_position ( ( x - .03 * span, y - .04 ) )
             else:
                 ticktext.set_position ( ( x, y + .04 * span ) )
             break
