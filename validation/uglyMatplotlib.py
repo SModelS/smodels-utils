@@ -63,6 +63,12 @@ class HandlerBracketedTuple ( HandlerBase ):
             artists.append ( t )
         return artists
 
+def iterBoxes ( box ):
+    """ recursively yield an offset box and all of its children """
+    yield box
+    for c in getattr ( box, "get_children", lambda: [] )():
+        yield from iterBoxes ( c )
+
 def drawSModelSExclusionLines ( goodpts : list, exppoints : list,
         options : dict ):
     """ draw the SModelS exclusion contours the same way as in the pretty
@@ -374,7 +380,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         if len(gridpoints)>3000: # a lot of points? put to background!
             zorder = 2
         plt.plot ( get("x",gridpoints), get("y",gridpoints), marker="+", \
-                   linestyle=None, c="blue", linewidth=0, markersize=3, label=f"SModelS grid ({len(gridpoints)} pts)", zorder = zorder )
+                   linestyle=None, c="blue", linewidth=0, markersize=3, label=f"SModelS grid: {len(gridpoints)} pts", zorder = zorder )
     ## draw the SModelS exclusion lines, the same way as in the pretty plots
     drawSModelSExclusionLines ( smodelspts, smodelsexpppts, options )
     ## zoom onto the points that have results, in a similar fashion as the
@@ -494,7 +500,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         addLeg ( proxy("orange"), "excluded (but close)" )
     takeAuto ( "condition violated" )
     takeAuto ( "no result" )
-    takeAuto ( f"SModelS grid ({len(gridpoints)} pts)" )
+    takeAuto ( f"SModelS grid: {len(gridpoints)} pts" )
     ## SModelS exclusion: observed (solid) and expected (dotted) on one line
     if "exclusion (SModelS)" in automap and "exp. excl. (SModelS)" in automap:
         addLeg ( ( lineproxy("blue","-",2), lineproxy("blue",":",1) ),
@@ -517,6 +523,22 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
                                    BracketedTuple: HandlerBracketedTuple() },
                      loc="best" )
     l.set_zorder(20)
+    ## left-align the note line ("dotted lines: expectations") with the
+    ## markers: it has an empty handle, so shrink the handle box of that
+    ## legend row to zero width
+    from matplotlib.offsetbox import DrawingArea
+    notelabel = leg_labels[-1]
+    for box in iterBoxes ( l._legend_box ):
+        kids = getattr ( box, "get_children", lambda: [] )()
+        areas = [ k for k in kids if isinstance ( k, DrawingArea ) ]
+        if not areas:
+            continue
+        ## all texts in this row (they sit inside TextAreas)
+        rowtext = "".join ( t.get_text() for t in iterBoxes ( box )
+                if isinstance ( t, mtext.Text ) )
+        if notelabel in rowtext:
+            for k in areas:
+                k.set_width ( 0 )
     if options["extraInfo"]: ## a timestamp, on the right border
         import time
         plt.text ( .93, .65, time.strftime("%b %d, %Y, %H:%M"), c="gray",
