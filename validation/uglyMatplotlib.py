@@ -379,6 +379,10 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         zorder = 12
         if len(gridpoints)>3000: # a lot of points? put to background!
             zorder = 2
+        ## draw a white cross (50% larger) beneath the blue one, so the
+        ## blue crosses get a white border and stand out from the markers
+        plt.plot ( get("x",gridpoints), get("y",gridpoints), marker="+", \
+                   linestyle=None, c="white", linewidth=0, markersize=4.5, zorder = zorder )
         plt.plot ( get("x",gridpoints), get("y",gridpoints), marker="+", \
                    linestyle=None, c="blue", linewidth=0, markersize=3, label=f"SModelS grid: {len(gridpoints)} pts", zorder = zorder )
     ## draw the SModelS exclusion lines, the same way as in the pretty plots
@@ -525,7 +529,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     l.set_zorder(20)
     ## left-align the note line ("dotted lines: expectations") with the
     ## markers: it has an empty handle, so shrink the handle box of that
-    ## legend row to zero width
+    ## legend row to zero width ...
     from matplotlib.offsetbox import DrawingArea
     notelabel = leg_labels[-1]
     for box in iterBoxes ( l._legend_box ):
@@ -539,6 +543,13 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         if notelabel in rowtext:
             for k in areas:
                 k.set_width ( 0 )
+            ## ... and move the note text itself further left, past the
+            ## handle->text spacing, flush with the legend's left edge
+            for t in iterBoxes ( box ):
+                if isinstance ( t, mtext.Text ) and t.get_text() == notelabel:
+                    x, y = t.get_position()
+                    t.set_position ( ( x - l.handletextpad * t.get_fontsize(),
+                                       y ) )
     if options["extraInfo"]: ## a timestamp, on the right border
         import time
         plt.text ( .93, .65, time.strftime("%b %d, %Y, %H:%M"), c="gray",
