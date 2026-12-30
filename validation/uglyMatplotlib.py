@@ -123,8 +123,9 @@ def _cutoffTickLabel ( value : float ) -> str:
 def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
     """ if we do not show the entire SModelS grid, i.e. high values are cut
     off because the axis limits end below the grid's largest value, add a
-    tick at the edge of the axis that indicates how far the grid goes,
-    e.g. '> 2000', if 2000 is the highest x value
+    label at the edge of the axis that indicates how far the grid goes,
+    e.g. '> 2000', if 2000 is the highest x value. no tick mark is drawn,
+    just the label, outside of the plot
     :param ax: the matplotlib axes
     :param gridxmax: the highest x value of the grid, -inf if unknown
     :param gridymax: the highest y value of the grid, -inf if unknown
@@ -132,18 +133,7 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
     for axis, gridmax in [ ( "x", gridxmax ), ( "y", gridymax ) ]:
         if gridmax == -float ( "inf" ):
             continue
-        if axis == "x":
-            ticks = list ( ax.get_xticks() )
-            ticklabels = [ t.get_text() for t in ax.get_xticklabels() ]
-            umin, umax = ax.get_xlim()
-            set_ticks, set_ticklabels = ax.set_xticks, ax.set_xticklabels
-        else:
-            ticks = list ( ax.get_yticks() )
-            ticklabels = [ t.get_text() for t in ax.get_yticklabels() ]
-            umin, umax = ax.get_ylim()
-            set_ticks, set_ticklabels = ax.set_yticks, ax.set_yticklabels
-        if len ( ticks ) == 0 or len ( ticks ) != len ( ticklabels ):
-            continue
+        umin, umax = ( ax.get_xlim() if axis == "x" else ax.get_ylim() )
         span = umax - umin
         if span <= 0.:
             continue
@@ -151,40 +141,16 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
         if gridmax <= umax + 1e-6 * span:
             continue
         label = _cutoffTickLabel ( gridmax )
-        ## place the tick at the upper edge of the axis; if a tick already
-        ## sits there, relabel that one instead of adding a new one
-        idx = None
-        for i, t in enumerate ( ticks ):
-            if abs ( t - umax ) <= 1e-6 * span:
-                idx = i
-        if idx == None:
-            ticks = ticks + [ umax ]
-            ticklabels = ticklabels + [ label ]
+        ## draw only the label, no tick mark: for the x axis below the
+        ## regular tick labels, for the y axis above them
+        if axis == "x":
+            ax.text ( 1., -0.055, label, transform = ax.transAxes,
+                      ha = "right", va = "top" )
         else:
-            ticklabels = ticklabels[:idx] + [ label ] + ticklabels[idx+1:]
-        set_ticks ( ticks )
-        if axis == "y":
-            ## the y position of y tick labels is managed by matplotlib and
-            ## gets reset to the tick location at draw time, so we cannot
-            ## simply move the tick label upwards. blank the tick label and
-            ## draw our own text instead, left of the axis and above all
-            ## other tick labels
-            ticklabels = [ "" if tl == label else tl for tl in ticklabels ]
-            set_ticklabels ( ticklabels )
             ax.text ( -0.04, 1.02, label, transform = ax.transAxes,
                       ha = "right", va = "bottom" )
-        else:
-            set_ticklabels ( ticklabels )
-            ## move the cutoff label into its own row below the regular
-            ## tick labels, and a bit further left
-            for ticktext in ax.get_xticklabels():
-                if ticktext.get_text() != label:
-                    continue
-                x, y = ticktext.get_position()
-                ticktext.set_position ( ( x - .005 * span, y - .04 ) )
-                break
         logger.info ( f"axis {axis} is cut off, the grid extends to "
-                      f"{gridmax}: added tick '{label}' at {umax}" )
+                      f"{gridmax}: added label '{label}'" )
 
 def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         options : dict = {} ):
