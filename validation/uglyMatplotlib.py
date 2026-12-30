@@ -163,21 +163,26 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
         else:
             ticklabels = ticklabels[:idx] + [ label ] + ticklabels[idx+1:]
         set_ticks ( ticks )
-        set_ticklabels ( ticklabels )
-        ## move the cutoff label out of the way of its neighbour: for the
-        ## x axis into its own row below the regular tick labels and a bit
-        ## further left, for the y axis above the highest tick
-        ticktexts = ax.get_xticklabels() if axis == "x" \
-                    else ax.get_yticklabels()
-        for ticktext in ticktexts:
-            if ticktext.get_text() != label:
-                continue
-            x, y = ticktext.get_position()
-            if axis == "x":
-                ticktext.set_position ( ( x - .015 * span, y - .04 ) )
-            else:
-                ticktext.set_position ( ( x, y + .04 * span ) )
-            break
+        if axis == "y":
+            ## the y position of y tick labels is managed by matplotlib and
+            ## gets reset to the tick location at draw time, so we cannot
+            ## simply move the tick label upwards. blank the tick label and
+            ## draw our own text instead, left of the axis and above all
+            ## other tick labels
+            ticklabels = [ "" if tl == label else tl for tl in ticklabels ]
+            set_ticklabels ( ticklabels )
+            ax.text ( -0.04, 1.02, label, transform = ax.transAxes,
+                      ha = "right", va = "bottom" )
+        else:
+            set_ticklabels ( ticklabels )
+            ## move the cutoff label into its own row below the regular
+            ## tick labels, and a bit further left
+            for ticktext in ax.get_xticklabels():
+                if ticktext.get_text() != label:
+                    continue
+                x, y = ticktext.get_position()
+                ticktext.set_position ( ( x - .005 * span, y - .04 ) )
+                break
         logger.info ( f"axis {axis} is cut off, the grid extends to "
                       f"{gridmax}: added tick '{label}' at {umax}" )
 
