@@ -54,14 +54,18 @@ def drawSModelSExclusionLines ( goodpts : list, exppoints : list,
         return
     try:
         xs, ys, T = buildT ( goodpts )
-        plt.contour ( xs, ys, T, colors="blue", levels=[1.], linewidths=2 )
+        ## sit on top of the points (markers have zorder 3-6, the official
+        ## curves 7-8), and draw them slightly transparent
+        plt.contour ( xs, ys, T, colors="blue", levels=[1.], linewidths=2,
+                      zorder=10, alpha=.8 )
         plt.plot ( [-1,-1], [0,0], c="blue", linewidth=2,
                    label="exclusion (SModelS)" )
         if options["drawExpected"] and len ( exppoints ) >= 4:
             exs, eys, eT = buildT ( exppoints )
             if not np.all ( np.isnan ( eT ) ):
                 plt.contour ( exs, eys, eT, colors="blue", levels=[1.],
-                              linewidths=1, linestyles="dotted" )
+                              linewidths=1, linestyles="dotted",
+                              zorder=10, alpha=.7 )
                 plt.plot ( [-1,-1], [0,0], c="blue", linewidth=1,
                            linestyle="dotted", label="exp. excl. (SModelS)" )
     except Exception as e:
