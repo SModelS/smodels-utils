@@ -236,7 +236,7 @@ def statModelLabel ( model_types : list, expRes = None,
     :returns: label of the first recognized model, "pyhf" as default """
     for model_type in model_types:
         mtype = model_type[0] if isinstance ( model_type, (list,tuple) ) else model_type
-        if mtype == "sl" and expRes != None:
+        if mtype == "sl" and type(expRes) != type(None):
             return expRes.typeOfStatsModel ( srSetName, specifySL=True ).replace("sl","SL")
         if mtype in statModelLabels:
             return statModelLabels[mtype]
