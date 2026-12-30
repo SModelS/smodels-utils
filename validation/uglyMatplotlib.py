@@ -297,22 +297,25 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         reverse = (g[1][0]==yvar_) ## do reverse if [x,*],[y,*] type of plot (eg TGQ)
     if reverse: ## if it is an [x,*],[y,*] plot, put legend to right, not left
         dx = .53
+    ## the allowed/excluded marker groups get no labels of their own -- they
+    ## are collapsed into single legend entries below (green+light green,
+    ## red+orange, each on one line)
     if len(allowed)>0:
         plt.plot ( get("x",allowed), get("y",allowed), marker="o", \
                    linestyle=None, c="green", linewidth=0, markersize=4, \
-                   label="allowed", zorder = 3 )
+                   zorder = 3 )
     if len(excluded)>0:
         plt.plot ( get("x",excluded), get("y",excluded), marker="o", \
                    linestyle=None, c="red", linewidth=0, markersize=4, \
-                   label="excluded", zorder = 4 )
+                   zorder = 4 )
     if len(allowed_border)>0:
         plt.plot ( get("x",allowed_border), get("y",allowed_border), marker="o", \
                    linestyle=None, c="limegreen", linewidth=0, markersize=4,
-                   label="allowed (but close)", zorder = 5)
+                   zorder = 5)
     if len(excluded_border)>0:
         plt.plot ( get("x",excluded_border), get("y",excluded_border), marker="o", \
                    linestyle=None, c="orange", linewidth=0, markersize=4, \
-                   label="excluded (but close)", zorder = 6)
+                   zorder = 6)
     if len(cond_violated)>0:
         plt.plot ( get("x",cond_violated), get("y",cond_violated), marker="o", \
                 linestyle=None, c="gray", linewidth=0, \
@@ -336,7 +339,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         if len(gridpoints)>3000: # a lot of points? put to background!
             zorder = 2
         plt.plot ( get("x",gridpoints), get("y",gridpoints), marker="+", \
-                   linestyle=None, c="blue", linewidth=0, markersize=3, label=f"{len(gridpoints)} SModelS db grid points", zorder = zorder )
+                   linestyle=None, c="blue", linewidth=0, markersize=3, label=f"SModelS grid ({len(gridpoints)} pts)", zorder = zorder )
     ## draw the SModelS exclusion lines, the same way as in the pretty plots
     drawSModelSExclusionLines ( smodelspts, smodelsexpppts, options )
     ## zoom onto the points that have results, in a similar fashion as the
@@ -405,7 +408,54 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     plt.text ( dxpnr, ypnr, f"{nErrors}/{nPointsOnPlane} [{len(validationPlot.data)}] points w/o results",
             c="gray", fontsize=10, transform = fig.transFigure,
             horizontalalignment=halign )
-    l = plt.legend( loc="best") # could be upper right
+    ## assemble the legend: collapse the (allowed, allowed-but-close) and the
+    ## (excluded, excluded-but-close) marker pairs into single entries that
+    ## show both markers on one line, e.g. "o o  allowed (but close)"
+    from matplotlib.legend_handler import HandlerTuple
+    from matplotlib.lines import Line2D
+    def proxy ( c, marker="o", markersize=4 ):
+        return Line2D ( [], [], marker=marker, linestyle=None, c=c,
+                        linewidth=0, markersize=markersize )
+    leg_handles, leg_labels = [], []
+    def addLeg ( h, l ):
+        leg_handles.append ( h )
+        leg_labels.append ( l )
+    ## the auto-generated entries (official curves, SModelS lines, ...)
+    automap = {}
+    for h,l in zip ( *ax.get_legend_handles_labels() ):
+        if l not in automap:
+            automap[l] = h
+    def takeAuto ( label ):
+        if label in automap:
+            addLeg ( automap[label], label )
+    takeAuto ( "exclusion (official)" )
+    takeAuto ( "exp. excl. (official)" )
+    ## allowed: the green and light green points on one line
+    if len(allowed)>0 and len(allowed_border)>0:
+        addLeg ( ( proxy("green"), proxy("limegreen") ), "allowed (but close)" )
+    elif len(allowed)>0:
+        addLeg ( proxy("green"), "allowed" )
+    elif len(allowed_border)>0:
+        addLeg ( proxy("limegreen"), "allowed (but close)" )
+    ## excluded: the red and orange points on one line
+    if len(excluded)>0 and len(excluded_border)>0:
+        addLeg ( ( proxy("red"), proxy("orange") ), "excluded (but close)" )
+    elif len(excluded)>0:
+        addLeg ( proxy("red"), "excluded" )
+    elif len(excluded_border)>0:
+        addLeg ( proxy("orange"), "excluded (but close)" )
+    takeAuto ( "condition violated" )
+    takeAuto ( "no result" )
+    takeAuto ( f"SModelS grid ({len(gridpoints)} pts)" )
+    takeAuto ( "exclusion (SModelS)" )
+    takeAuto ( "exp. excl. (SModelS)" )
+    ## anything else that carries a label
+    for l,h in automap.items():
+        if l not in leg_labels:
+            addLeg ( h, l )
+    l = plt.legend ( leg_handles, leg_labels,
+                     handler_map={ tuple: HandlerTuple(ndivide=None) },
+                     loc="best" )
     l.set_zorder(20)
     if options["extraInfo"]: ## a timestamp, on the right border
         import time
