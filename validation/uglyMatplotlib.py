@@ -174,7 +174,7 @@ def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
                 continue
             x, y = ticktext.get_position()
             if axis == "x":
-                ticktext.set_position ( ( x - .03 * span, y - .04 ) )
+                ticktext.set_position ( ( x - .015 * span, y - .04 ) )
             else:
                 ticktext.set_position ( ( x, y + .04 * span ) )
             break
