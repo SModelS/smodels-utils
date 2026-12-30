@@ -12,6 +12,9 @@ import logging,os,sys,numpy,random,copy,shutil
 #sys.path.append('../')
 from array import array
 import math
+from itertools import cycle
+import matplotlib.text as mtext
+from matplotlib.legend_handler import HandlerBase
 logger = logging.getLogger(__name__)
 from smodels.base.physicsUnits import fb, GeV, pb
 from smodels.experiment import expAuxiliaryFuncs
@@ -27,6 +30,38 @@ try:
     from smodels.theory.auxiliaryFunctions import unscaleWidth,rescaleWidth
 except:
     pass
+
+class BracketedTuple ( tuple ):
+    """ tuple of legend handles; the last member is drawn wrapped in
+        parentheses (see HandlerBracketedTuple) """
+    pass
+
+class HandlerBracketedTuple ( HandlerBase ):
+    """ legend handler for BracketedTuple: draws the artists of the tuple
+        side by side, the second one wrapped in parentheses, e.g. "o (o)" """
+    def create_artists ( self, legend, orig_handle, xdescent, ydescent,
+            width, height, fontsize, trans ):
+        handler_map = legend.get_legend_handler_map()
+        handles = orig_handle
+        ## four slots: handle 1, "(", handle 2, ")"
+        ndivide = len(handles) + 2
+        pad = legend.borderpad * fontsize
+        slot = ( width - pad * (ndivide-1) ) / ndivide
+        artists = []
+        for i, h in enumerate ( handles ):
+            ## handle i sits in slot 2*i, leaving the odd slots for brackets
+            handler = legend.get_legend_handler ( handler_map, h )
+            artists.extend ( handler.create_artists ( legend, h,
+                    xdescent - 2*i*(slot+pad), ydescent, slot, height,
+                    fontsize, trans ) )
+        ## the brackets around the second handle
+        for slotidx, txt in [ ( 1, "(" ), ( 3, ")" ) ]:
+            t = mtext.Text ( slotidx*(slot+pad) + slot/2., height/2., txt,
+                    ha="center", va="center" )
+            t.set_transform ( trans )
+            t.set_fontsize ( fontsize * .9 )
+            artists.append ( t )
+        return artists
 
 def drawSModelSExclusionLines ( goodpts : list, exppoints : list,
         options : dict ):
@@ -416,6 +451,8 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     def proxy ( c, marker="o", markersize=4 ):
         return Line2D ( [], [], marker=marker, linestyle=None, c=c,
                         linewidth=0, markersize=markersize )
+    def lineproxy ( c, linestyle, linewidth=2 ):
+        return Line2D ( [], [], linestyle=linestyle, c=c, linewidth=linewidth )
     leg_handles, leg_labels = [], []
     def addLeg ( h, l ):
         leg_handles.append ( h )
@@ -428,18 +465,29 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     def takeAuto ( label ):
         if label in automap:
             addLeg ( automap[label], label )
-    takeAuto ( "exclusion (official)" )
-    takeAuto ( "exp. excl. (official)" )
-    ## allowed: the green and light green points on one line
+    ## official exclusion: observed (solid) and expected (dotted) on one line
+    if "exclusion (official)" in automap and "exp. excl. (official)" in automap:
+        addLeg ( ( lineproxy("black","-"), lineproxy("black",":") ),
+                 "exclusion (official)" )
+        automap.pop ( "exclusion (official)" )
+        automap.pop ( "exp. excl. (official)" )
+    else:
+        takeAuto ( "exclusion (official)" )
+        takeAuto ( "exp. excl. (official)" )
+    ## allowed: the green and light green points on one line, the light
+    ## green one (the "but close" variant) wrapped in parentheses
     if len(allowed)>0 and len(allowed_border)>0:
-        addLeg ( ( proxy("green"), proxy("limegreen") ), "allowed (but close)" )
+        addLeg ( BracketedTuple ( [ proxy("green"), proxy("limegreen") ] ),
+                 "allowed (but close)" )
     elif len(allowed)>0:
         addLeg ( proxy("green"), "allowed" )
     elif len(allowed_border)>0:
         addLeg ( proxy("limegreen"), "allowed (but close)" )
-    ## excluded: the red and orange points on one line
+    ## excluded: the red and orange points on one line, the orange one
+    ## (the "but close" variant) wrapped in parentheses
     if len(excluded)>0 and len(excluded_border)>0:
-        addLeg ( ( proxy("red"), proxy("orange") ), "excluded (but close)" )
+        addLeg ( BracketedTuple ( [ proxy("red"), proxy("orange") ] ),
+                 "excluded (but close)" )
     elif len(excluded)>0:
         addLeg ( proxy("red"), "excluded" )
     elif len(excluded_border)>0:
@@ -447,14 +495,26 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     takeAuto ( "condition violated" )
     takeAuto ( "no result" )
     takeAuto ( f"SModelS grid ({len(gridpoints)} pts)" )
-    takeAuto ( "exclusion (SModelS)" )
-    takeAuto ( "exp. excl. (SModelS)" )
+    ## SModelS exclusion: observed (solid) and expected (dotted) on one line
+    if "exclusion (SModelS)" in automap and "exp. excl. (SModelS)" in automap:
+        addLeg ( ( lineproxy("blue","-",2), lineproxy("blue",":",1) ),
+                 "exclusion (SModelS)" )
+        automap.pop ( "exclusion (SModelS)" )
+        automap.pop ( "exp. excl. (SModelS)" )
+    else:
+        takeAuto ( "exclusion (SModelS)" )
+        takeAuto ( "exp. excl. (SModelS)" )
     ## anything else that carries a label
     for l,h in automap.items():
         if l not in leg_labels:
             addLeg ( h, l )
+    ## a note as the last line of the legend: the solid lines are the
+    ## observed exclusions, the dotted ones the expected ones
+    addLeg ( Line2D ( [], [], linestyle=None, linewidth=0, marker="" ),
+             "dotted lines: expectations" )
     l = plt.legend ( leg_handles, leg_labels,
-                     handler_map={ tuple: HandlerTuple(ndivide=None) },
+                     handler_map={ tuple: HandlerTuple(ndivide=None),
+                                   BracketedTuple: HandlerBracketedTuple() },
                      loc="best" )
     l.set_zorder(20)
     if options["extraInfo"]: ## a timestamp, on the right border
