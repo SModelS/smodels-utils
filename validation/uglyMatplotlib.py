@@ -28,6 +28,45 @@ try:
 except:
     pass
 
+def drawSModelSExclusionLines ( goodpts : list, exppoints : list,
+        options : dict ):
+    """ draw the SModelS exclusion contours the same way as in the pretty
+        plots: the observed exclusion as a solid blue line, the expected
+        exclusion as a dotted blue line
+    :param goodpts: list of dicts with x, y, r of the good points
+    :param exppoints: list of dicts with x, y, r (expected), may be empty
+    """
+    import matplotlib.pylab as plt
+    import numpy as np
+    def buildT ( pts : list ):
+        """ build the interpolated r-matrix over the grid, given the points """
+        xs = sorted ( set ( t["x"] for t in pts ) )
+        ys = sorted ( set ( t["y"] for t in pts ) )
+        Z = {}
+        for t in pts:
+            Z.setdefault ( t["x"], {} ) [ t["y"] ] = t["r"]
+        T = np.array ( [ [ Z[x][y] if x in Z and y in Z[x] else float("nan")
+                           for x in xs ] for y in ys ] )
+        from prettyMatplotlib import interpolateOverMissing
+        T = interpolateOverMissing ( xs, ys, T, float("nan"), "cubic" )
+        return xs, ys, T
+    if len ( goodpts ) < 4:
+        return
+    try:
+        xs, ys, T = buildT ( goodpts )
+        plt.contour ( xs, ys, T, colors="blue", levels=[1.], linewidths=2 )
+        plt.plot ( [-1,-1], [0,0], c="blue", linewidth=2,
+                   label="exclusion (SModelS)" )
+        if options["drawExpected"] and len ( exppoints ) >= 4:
+            exs, eys, eT = buildT ( exppoints )
+            if not np.all ( np.isnan ( eT ) ):
+                plt.contour ( exs, eys, eT, colors="blue", levels=[1.],
+                              linewidths=1, linestyles="dotted" )
+                plt.plot ( [-1,-1], [0,0], c="blue", linewidth=1,
+                           linestyle="dotted", label="exp. excl. (SModelS)" )
+    except Exception as e:
+        logger.error ( "could not draw SModelS exclusion lines: %s", e )
+
 def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         options : dict = {} ):
     """
@@ -82,6 +121,8 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     print ( " "*int(ntext+ndigits+ndots-5), end="<\r" )
     print ( f"[uglyMatplotlib] checking {nmax} validation points >", end="" )
     xcontainer,ycontainer=[],[]
+    is1d = False
+    smodelspts, smodelsexpppts = [], []
     for ctPoints,pt in enumerate(validationPlot.data):
         if ctPoints % dn == 0:
             print ( ".", end="", flush=True )
@@ -130,6 +171,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
             if len(xvals) == 1:
                 x,y = xvals['x'],r
                 ylabel = "r = #sigma_{signal}/#sigma_{UL}"
+                is1d = True
             else:
                 x = xvals["x"]
                 if "y" in xvals:
@@ -150,6 +192,13 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         xcontainer.append ( x )
         ycontainer.append ( y )
         coords = { "x": x, "y": y }
+        ## collect the good points, so we can draw the SModelS exclusion
+        ## contours the same way as in the pretty plots
+        if not is1d:
+            smodelspts.append ( { "x": x, "y": y, "r": r } )
+            if "eUL" in pt and pt["eUL"] != None and pt["eUL"] > 0.:
+                smodelsexpppts.append ( { "x": x, "y": y,
+                        "r": float(pt["signal"])/float(pt["eUL"]) } )
 
         if 'condition' in pt and pt['condition'] and pt['condition'] > 0.05:
             logger.warning( f"Condition violated at {pt['condition']} for file {pt['slhafile']}" )
@@ -190,7 +239,7 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     tavg = tavg / len (validationPlot.data )
 
     def plotOfficalCurve ( p : dict, xrange, yrange, color : str = "black",
-           label : str = "official exclusion", linestyle : str = "-",
+           label : str = "exclusion (official)", linestyle : str = "-",
            linewidth : int = 2 ):
         """ plot one of the official curves """
         if type(p) not in [ dict ]:
@@ -214,11 +263,11 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     for p in validationPlot.officialCurves:
         if not "name" in p or "P1" in p['name'] or "M1" in p['name']:
             continue
-        plotOfficalCurve ( p, xrange, yrange, "black", "official exclusion", "-" )
+        plotOfficalCurve ( p, xrange, yrange, "black", "exclusion (official)", "-" )
 
     if options["drawExpected"]:
         for p in validationPlot.expectedOfficialCurves:
-            linewidth, color, label = 2, "black", "official expected exclusion"
+            linewidth, color, label = 2, "black", "exp. excl. (official)"
             if "P1" in p['name'] or "M1" in p['name']:
                 linewidth, color, label = 1, "gray", None
             plotOfficalCurve ( p, xrange, yrange, color, label,
@@ -246,19 +295,19 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         dx = .53
     if len(allowed)>0:
         plt.plot ( get("x",allowed), get("y",allowed), marker="o", \
-                   linestyle=None, c="green", linewidth=0, label="allowed", \
-                   zorder = 3 )
+                   linestyle=None, c="green", linewidth=0, markersize=4, \
+                   label="allowed", zorder = 3 )
     if len(excluded)>0:
         plt.plot ( get("x",excluded), get("y",excluded), marker="o", \
-                   linestyle=None, c="red", linewidth=0, label="excluded", \
-                   zorder = 4 )
+                   linestyle=None, c="red", linewidth=0, markersize=4, \
+                   label="excluded", zorder = 4 )
     if len(allowed_border)>0:
         plt.plot ( get("x",allowed_border), get("y",allowed_border), marker="o", \
-                   linestyle=None, c="limegreen", linewidth=0,
+                   linestyle=None, c="limegreen", linewidth=0, markersize=4,
                    label="allowed (but close)", zorder = 5)
     if len(excluded_border)>0:
         plt.plot ( get("x",excluded_border), get("y",excluded_border), marker="o", \
-                   linestyle=None, c="orange", linewidth=0, \
+                   linestyle=None, c="orange", linewidth=0, markersize=4, \
                    label="excluded (but close)", zorder = 6)
     if len(cond_violated)>0:
         plt.plot ( get("x",cond_violated), get("y",cond_violated), marker="o", \
@@ -283,7 +332,21 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         if len(gridpoints)>3000: # a lot of points? put to background!
             zorder = 2
         plt.plot ( get("x",gridpoints), get("y",gridpoints), marker="+", \
-                   linestyle=None, c="blue", linewidth=0, markersize=4, label=f"{len(gridpoints)} SModelS db grid points", zorder = zorder )
+                   linestyle=None, c="blue", linewidth=0, markersize=3, label=f"{len(gridpoints)} SModelS db grid points", zorder = zorder )
+    ## draw the SModelS exclusion lines, the same way as in the pretty plots
+    drawSModelSExclusionLines ( smodelspts, smodelsexpppts, options )
+    ## zoom onto the points that have results, in a similar fashion as the
+    ## pretty plots do, but show a bit more of the surroundings
+    if not logY:
+        allresults = allowed + excluded + allowed_border + excluded_border
+        if len(allresults) > 1:
+            xmin, xmax = min ( get("x",allresults) ), max ( get("x",allresults) )
+            ymin, ymax = min ( get("y",allresults) ), max ( get("y",allresults) )
+            ## the pretty plots autoscale with ~5% margins, show a bit more
+            fx = .125 * ( xmax - xmin )
+            fy = .125 * ( ymax - ymin )
+            ax.set_xlim ( xmin - fx - 1., xmax + fx + 1. )
+            ax.set_ylim ( ymin - fy - 1., ymax + fy + 1. )
     axes = prettyAxes(validationPlot)
     axes = axes.replace("*","")
     axes = axes.replace("0.5",".5")
