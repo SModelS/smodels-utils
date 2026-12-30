@@ -112,6 +112,69 @@ def drawSModelSExclusionLines ( goodpts : list, exppoints : list,
     except Exception as e:
         logger.error ( "could not draw SModelS exclusion lines: %s", e )
 
+def _cutoffTickLabel ( value : float ) -> str:
+    """ the label of a tick that marks a cut-off axis, e.g. '> 2000' if 2000
+    is the highest x value of the grid; integer-valued masses are rendered
+    as integers, e.g. '2000.0' becomes '2000' """
+    if abs ( value - round ( value ) ) < 1e-6:
+        return f"> {int(round(value))}"
+    return f"> {value:.4g}"
+
+def addCutoffTicks ( ax, gridxmax : float, gridymax : float ) -> None:
+    """ if we do not show the entire SModelS grid, i.e. high values are cut
+    off because the axis limits end below the grid's largest value, add a
+    tick at the edge of the axis that indicates how far the grid goes,
+    e.g. '> 2000', if 2000 is the highest x value
+    :param ax: the matplotlib axes
+    :param gridxmax: the highest x value of the grid, -inf if unknown
+    :param gridymax: the highest y value of the grid, -inf if unknown
+    """
+    for axis, gridmax in [ ( "x", gridxmax ), ( "y", gridymax ) ]:
+        if gridmax == -float ( "inf" ):
+            continue
+        if axis == "x":
+            ticks = list ( ax.get_xticks() )
+            ticklabels = [ t.get_text() for t in ax.get_xticklabels() ]
+            umin, umax = ax.get_xlim()
+            set_ticks, set_ticklabels = ax.set_xticks, ax.set_xticklabels
+        else:
+            ticks = list ( ax.get_yticks() )
+            ticklabels = [ t.get_text() for t in ax.get_yticklabels() ]
+            umin, umax = ax.get_ylim()
+            set_ticks, set_ticklabels = ax.set_yticks, ax.set_yticklabels
+        if len ( ticks ) == 0 or len ( ticks ) != len ( ticklabels ):
+            continue
+        span = umax - umin
+        if span <= 0.:
+            continue
+        ## the grid does not extend beyond the axis limits? nothing to do
+        if gridmax <= umax + 1e-6 * span:
+            continue
+        label = _cutoffTickLabel ( gridmax )
+        ## place the tick at the upper edge of the axis; if a tick already
+        ## sits there, relabel that one instead of adding a new one
+        idx = None
+        for i, t in enumerate ( ticks ):
+            if abs ( t - umax ) <= 1e-6 * span:
+                idx = i
+        if idx == None:
+            ticks = ticks + [ umax ]
+            ticklabels = ticklabels + [ label ]
+        else:
+            ticklabels = ticklabels[:idx] + [ label ] + ticklabels[idx+1:]
+        set_ticks ( ticks )
+        set_ticklabels ( ticklabels )
+        ## move the cutoff label slightly out of the way of its neighbour,
+        ## into its own row below the regular tick labels (x axis only --
+        ## y axis tick labels stack vertically and dont collide)
+        if axis == "x":
+            ticktext = ax.get_xticklabels()[-1]
+            if ticktext.get_text() == label:
+                x, y = ticktext.get_position()
+                ticktext.set_position ( ( x, y - .04 ) )
+        logger.info ( f"axis {axis} is cut off, the grid extends to "
+                      f"{gridmax}: added tick '{label}' at {umax}" )
+
 def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
         options : dict = {} ):
     """
@@ -264,6 +327,8 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
     logger.info ( "done!" )
 
     massPlane = MassPlane.fromString( validationPlot.txName, validationPlot.axes )
+    ## the highest x and y values of the grid, to detect cut-off axes
+    gridxmax, gridymax = -float ( "inf" ), -float ( "inf" )
     for ctr,coords in enumerate(origdata):
         #masses = removeUnits ( pt[0], standardUnits=GeV )
         #coords = massPlane.getXYValues(masses)
@@ -271,6 +336,10 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
             if logY and coords["y"]>1e-8:
                 # coords["y"]=math.exp(-coords["y"]) * 10**(-3)
                 coords["y"]=expAuxiliaryFuncs.unscaleWidth ( coords["y"] )
+            ## record the grid extent before the range cuts are applied
+            if coords["x"] != None:
+                gridxmax = max ( gridxmax, coords["x"] )
+            gridymax = max ( gridymax, coords["y"] )
             if xrange != None and not ( xrange[0] < coords["x"] < xrange[1] ):
                 continue
             if yrange != None and not ( yrange[0] < coords["y"] < yrange[1] ):
@@ -399,6 +468,9 @@ def createUglyPlot( validationPlot,silentMode=True, looseness = 1.2,
             fy = .125 * ( ymax - ymin )
             ax.set_xlim ( xmin - fx - 1., xmax + fx + 1. )
             ax.set_ylim ( ymin - fy - 1., ymax + fy + 1. )
+    ## if we do not show the entire SModelS grid, i.e. the axis limits cut
+    ## off high values, mark the edge with a tick labelled e.g. "> 2000"
+    addCutoffTicks ( ax, gridxmax, gridymax )
     axes = prettyAxes(validationPlot)
     axes = axes.replace("*","")
     axes = axes.replace("0.5",".5")
