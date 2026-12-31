@@ -681,6 +681,11 @@ def draw ( options : dict ) -> None:
         axis1 = axisV2ToV3 ( axis1 )
     if getAxisType ( axis1 ) == "v3" and getAxisType ( axis2 ) == "v2":
         axis2 = axisV2ToV3 ( axis2 )
+    if type(axis2)==str:
+        try:
+            axis2 = eval(axis2)
+        except Exception as e:
+            pass
     if axis1 != axis2:
         printPlotRatio ( f"error, different axes: {axis1}!={axis2}" )
         # return
