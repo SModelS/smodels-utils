@@ -377,6 +377,70 @@ def mergeExclusionLines ( lines : list ):
             line["y"].append ( ly )
     return line
 
+def smoothExclusionLine ( line : list, window : int = 9, order : int = 2 ) -> list:
+    """ smooth a single exclusion line, i.e. a list of dicts with "x" and "y"
+        entries. the points of the contour lie on the edges of the grid cells,
+        so the raw line is a jagged staircase. we parameterize the line by its
+        cumulative arc length and apply a Savitzky-Golay filter to the x and y
+        coordinates, which cuts the corners of the staircase but keeps the
+        overall shape of the line.
+    :param line: list of dicts with "x" and "y" entries
+    :param window: number of points the filter looks at, gets reduced
+                   for short lines
+    :param order: order of the polynomial that the filter fits
+    :returns: the smoothed line, with the same number of points
+    """
+    import numpy as np
+    npts = len ( line )
+    if npts < 5:
+        return line
+    xs = np.array ( [ p["x"] for p in line ] )
+    ys = np.array ( [ p["y"] for p in line ] )
+    ## a closed contour has its first and last point coinciding
+    closed = bool ( np.hypot ( xs[0]-xs[-1], ys[0]-ys[-1] ) < 1e-4 )
+    ## parameterize the line by its cumulative arc length
+    s = np.zeros ( npts )
+    s[1:] = np.cumsum ( np.hypot ( np.diff ( xs ), np.diff ( ys ) ) )
+    if s[-1] <= 0.:
+        return line
+    ## drop flat segments (repeated points) so the parametrization stays
+    ## strictly increasing
+    keep = np.concatenate ( [ [ True ], np.diff ( s ) > 0. ] )
+    su = np.linspace ( 0., s[-1], npts )
+    xu = np.interp ( su, s[keep], xs[keep] )
+    yu = np.interp ( su, s[keep], ys[keep] )
+    w = min ( window, npts )
+    if w % 2 == 0:
+        w -= 1
+    if w <= order:
+        return line
+    from scipy.signal import savgol_filter
+    if closed:
+        ## wrap the line around, so the filter does not see an artificial
+        ## kink at the closure point
+        pad = w
+        xext = np.concatenate ( [ xu[-pad:], xu, xu[:pad] ] )
+        yext = np.concatenate ( [ yu[-pad:], yu, yu[:pad] ] )
+        xs_sm = savgol_filter ( xext, w, order )[ pad : pad + npts ]
+        ys_sm = savgol_filter ( yext, w, order )[ pad : pad + npts ]
+        ## make sure the smoothed loop still closes
+        xs_sm[-1] = xs_sm[0]
+        ys_sm[-1] = ys_sm[0]
+    else:
+        xs_sm = savgol_filter ( xu, w, order, mode = "interp" )
+        ys_sm = savgol_filter ( yu, w, order, mode = "interp" )
+    return [ { "x": round ( float(x), 5 ), "y": round ( float(y), 5 ) }
+             for x, y in zip ( xs_sm, ys_sm ) ]
+
+def smoothExclusionLines ( lines : list, **kwargs ) -> list:
+    """ smooth a list of exclusion lines, see smoothExclusionLine for the
+        parameters
+    :param lines: list of exclusion lines, each line being a list of dicts
+                  with "x" and "y" entries
+    :returns: the list of smoothed lines
+    """
+    return [ smoothExclusionLine ( l, **kwargs ) for l in lines ]
+
 def streamlineValidationData ( data : dict )-> str:
     """ clean up the validation data before it goes into the dict file """
     from smodels_utils.helper.various import py_dumps

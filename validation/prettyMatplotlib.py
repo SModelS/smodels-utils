@@ -913,6 +913,11 @@ def createPrettyPlot( validationPlot,silentMode : bool , options : dict,
                 # shade_between_contours ( cs_m1, cs_p1, alpha=0.3 )
 
         if options["createSModelSExclJson"]:
+            ## smooth the exclusion lines, before they are written to the
+            ## SModelS_ExclusionLines.json file, from where they are plotted
+            from validationHelpers import smoothExclusionLines
+            for name, lines in all_lines.items():
+                all_lines[name] = smoothExclusionLines ( lines )
             writeV1Format = False
             if writeV1Format:
                 # thats the old format, list of x values, list of y values
