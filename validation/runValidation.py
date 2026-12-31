@@ -206,7 +206,8 @@ def createRedBlackPlot ( expRes, txnameStr : str, axes, db,
     #pp_specific_options["logymin" ] = .3
     if parser.has_section("drawPaperPlot"):
         updateOptions ( pp_specific_options, parser, "drawPaperPlot" )
-    drawPaperPlot ( valPlot, options, pp_specific_options )
+    drawPaperPlot ( valPlot, _cleanOptionsForPaperPlot ( options ),
+                    pp_specific_options )
 
 def _reproduceArg ( value ) -> str:
     """ format one option value for the reproduce command """
@@ -248,6 +249,15 @@ def _appendOptionArgs ( parts : list, options : dict, defaults : dict,
             continue
         parts += [ f"--{prefix}-{key}", _reproduceArg ( value ) ]
 
+def _cleanOptionsForPaperPlot ( options : dict ) -> dict:
+    """ keep only the general options that drawPaperPlot.py evaluates;
+    all other options (data generation, validation infrastructure, ...)
+    are irrelevant for the paper plot and are dropped, both for the
+    reproduce command and for the option dict handed over in-process """
+    from drawPaperPlot import usedGeneralOptions
+    return { key: options[key] for key in usedGeneralOptions
+             if key in options }
+
 def reproduceCommand ( valPlot, general_options : dict,
         specific_options : dict ) -> str:
     """ return the drawPaperPlot.py command that reproduces this plot """
@@ -278,8 +288,8 @@ def reproduceCommand ( valPlot, general_options : dict,
     # axis and databasepath are passed as positional/-d arguments,
     # show is passed via the dedicated --show flag above
     skipGeneral = { "axis", "databasepath", "show" }
-    _appendOptionArgs ( parts, general_options, generalDefaults, "general",
-                        skipGeneral )
+    _appendOptionArgs ( parts, _cleanOptionsForPaperPlot ( general_options ),
+                        generalDefaults, "general", skipGeneral )
     _appendOptionArgs ( parts, specific_options, specificDefaults, "specific" )
     return " ".join ( parts )
 
@@ -357,7 +367,7 @@ def drawPaperPlot ( valPlot, general_options : dict,
     except RuntimeError as e:
         print ( f"[runValidation] RunTimeError when plotting red-and-back plot: {e}" )
         return False
-    if general_options["show"] and of is not None:
+    if general_options.get ( "show", False ) and of is not None:
         from validationHelpers import showPlot
         for f in of:
             showPlot ( f )

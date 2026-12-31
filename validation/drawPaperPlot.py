@@ -457,8 +457,9 @@ class PaperPlot:
         :param txname: txname for which we need the exclusion curve,
         e.g. 'TChiWZ'
         :param typ: type of exclusion curve, one of:
-        "official", "bestSR", "combined"
-        official curve, SModelS bestSR, SModelS combined SR
+        "official", "bestSR", "comb", "ul"
+        official curve, SModelS bestSR, SModelS combined SR,
+        SModelS upper limit map
         :param axes: axes map of official exclusion line
         :param eval_axes: this is true if we need to transform y <-> x-y
         I believe
@@ -543,6 +544,36 @@ class PaperPlot:
 
         return excl_lines
 
+    def getCurveWithFallback ( self, anaDir : os.PathLike,
+            validationFolder : str, txname : str, typ : str, axes : str,
+            eval_axes : bool = True ) -> tuple:
+        """ fetch an exclusion curve of type `typ`, falling back to the
+        other types if `typ` is not available: "comb" -> "bestSR" -> "ul".
+        The fallbacks are needed since upper limit maps store their lines
+        as "ul" (older files as "bestSR"), so a "comb" line does not
+        exist for them.
+        :returns: tuple of (exclusion lines dict, type that matched);
+        the dict is empty and the type None if no type matched """
+        fallbacks = { "comb": [ "bestSR", "ul" ],
+                      "bestSR": [ "ul" ],
+                      "ul": [ "bestSR" ] }
+        for t in [ typ ] + fallbacks.get ( typ, [] ):
+            curve = self.getCurveFromJson ( anaDir, validationFolder,
+                    txname, typ=t, axes=axes, eval_axes=eval_axes )
+            if curve:
+                if t != typ:
+                    self.pprint ( f"{typ} curve not found, using the "
+                        f"{t} curve instead." )
+                return curve, t
+        return {}, None
+
+    def _smodelsLabel ( self, typ : str, default : str ) -> str:
+        """ label for an SModelS exclusion line; lines that come from
+        upper limit maps (type "ul") are labeled "SModelS: UL" """
+        if typ == "ul":
+            return "SModelS: UL"
+        return default
+
     def getOnshellAxesForOffshell( self, anaDir : os.PathLike, tx_onshell : str,
             validationFolder : os.PathLike ) -> Optional[str]:
         """ i think this about understanding what the axes for the onshell
@@ -557,7 +588,8 @@ class PaperPlot:
             excl_file = json.load ( excl_file_handle )
             excl_sm = json.load ( sm_file )
         sm_file_keys = [key for key in excl_sm.keys() if f"{tx_onshell}_" in key]
-        check_tx_on = [True for key in sm_file_keys if (f"{tx_onshell}_comb_" in key or f"{tx_onshell}_bestSR_" in key)]
+        check_tx_on = [True for key in sm_file_keys if (f"{tx_onshell}_comb_" in key or \
+                f"{tx_onshell}_bestSR_" in key or f"{tx_onshell}_ul_" in key)]
 
         if tx_onshell not in excl_file:
             print(f"[drawPaperPlot] {tx_onshell} not found in official excl. Plotting only offshell")
@@ -585,7 +617,7 @@ class PaperPlot:
             ## seems a simple case
             return excl_off
         for typ,excl in excl_lines.items():
-            if excl_off[typ]["x"] == []:
+            if not excl_off.get ( typ, {} ).get ( "x" ):
                 continue
 
             if excl_off[typ]["x"][0] > excl_off[typ]["x"][-1] or \
@@ -1282,17 +1314,21 @@ class PaperPlot:
 
         bestSR, combSR = self.specific_options["drawbestsr"], True
         if offshell and bestSR:
-            bestSR_excl = self.getCurveFromJson(anaDir, validationFolder, txname,
+            bestSR_excl, bestSR_typ = self.getCurveWithFallback(anaDir,
+                    validationFolder, txname,
                     typ="bestSR", axes=axes_on, eval_axes = eval_axes )
-            bestSR_excl_off = self.getCurveFromJson(anaDir, validationFolder,
-                    txnameOff, typ="bestSR", axes=axes, eval_axes = eval_axes )
+            bestSR_excl_off, bestSR_typ_off = self.getCurveWithFallback(anaDir,
+                    validationFolder, txnameOff, typ="bestSR", axes=axes,
+                    eval_axes = eval_axes )
             if not bestSR_excl_off:
                 self.error( f"No best SR SModelS excl line for {self.prettyPath(anaDir)}:{txnameOff}.")
                 # self.error ( f"not drawing plot" )
                 # return
             bestSR_excl = self.addOffshell(bestSR_excl, bestSR_excl_off)
+            bestSR_typ = bestSR_typ if bestSR_excl else bestSR_typ_off
         else:
-            bestSR_excl = self.getCurveFromJson(anaDir, validationFolder, txname,
+            bestSR_excl, bestSR_typ = self.getCurveWithFallback(anaDir,
+                    validationFolder, txname,
                     typ="bestSR", axes=axes, eval_axes=eval_axes )
             if not bestSR_excl:
                 self.error(f"No best SR SModelS excl line for {self.prettyPath(anaDir)}:{txname}:{axes}.")
@@ -1319,28 +1355,35 @@ class PaperPlot:
         if "referenceValidationFolder" in self.specific_options:
             referenceValidationFolder = self.specific_options["referenceValidationFolder"]
 
-        orig_excl = None
+        orig_excl, orig_typ = None, None
         if anaDir != origDir and os.path.exists ( origDir ):
-            orig_excl = self.getCurveFromJson (origDir, referenceValidationFolder,
-                    txname, typ="comb", axes=axes, eval_axes=eval_axes )
+            orig_excl, orig_typ = self.getCurveWithFallback ( origDir,
+                    referenceValidationFolder, txname, typ="comb", axes=axes,
+                    eval_axes=eval_axes )
             if offshell:
-                orig_excl_off = self.getCurveFromJson( origDir,
+                orig_excl_off, orig_typ_off = self.getCurveWithFallback ( origDir,
                     referenceValidationFolder, txnameOff, typ="comb", axes=axes,
                     eval_axes = True )
                 orig_excl = self.addOffshell ( orig_excl, orig_excl_off )
-            self.pprint ( f"found curve for {origDir}!" )
+                orig_typ = orig_typ if orig_excl else orig_typ_off
+            if orig_excl:
+                self.pprint ( f"found curve for {origDir}!" )
+            else:
+                self.pprint ( f"no reference curve found for {origDir}." )
 
         if offshell:
-            comb_excl = self.getCurveFromJson(anaDir, validationFolder, txname,
-                typ="comb", axes=axes_on )
-            comb_excl_off = self.getCurveFromJson(anaDir, validationFolder,
-                    txnameOff, typ="comb", axes=axes )
+            comb_excl, comb_typ = self.getCurveWithFallback(anaDir,
+                    validationFolder, txname, typ="comb", axes=axes_on )
+            comb_excl_off, comb_typ_off = self.getCurveWithFallback(anaDir,
+                    validationFolder, txnameOff, typ="comb", axes=axes )
             if not comb_excl_off:
                 self.pprint("No comb SR SModelS excl line. Not drawing paper plot.")
                 return
             comb_excl = self.addOffshell(comb_excl, comb_excl_off)
+            comb_typ = comb_typ if comb_excl else comb_typ_off
         else:
-            comb_excl = self.getCurveFromJson(anaDir, validationFolder, txname,
+            comb_excl, comb_typ = self.getCurveWithFallback(anaDir,
+                    validationFolder, txname,
                 typ="comb", axes=axes, eval_axes=eval_axes )
             if not comb_excl:
                 self.pprint("No comb SR SModelS excl line. Not drawing paper plot.")
@@ -1438,7 +1481,7 @@ class PaperPlot:
             self.plotLines ( ax, off_excl["obsExclusion"]["x"],
                    off_excl["obsExclusion"]["y"],
                    "black", "solid", label = f'{exp_name} official' )
-        plotOffSigmas = self.general_options["errorsForR"]
+        plotOffSigmas = self.general_options.get ( "errorsForR", False )
         if plotOffSigmas:
             for i in [ "obsExclusionP1", "obsExclusionM1" ]:
                 if i in off_excl and "x" in off_excl[i]:
@@ -1449,7 +1492,8 @@ class PaperPlot:
             y_vals = bestSR_excl["obsExclusion"]["y"]
             x_vals, y_vals = yvalsAreWidths ( y_label, x_vals, y_vals )
             self.plotLines( ax, x_vals, y_vals, "red", "dashed",
-                            label = "SModelS: best SR")
+                            label = self._smodelsLabel ( bestSR_typ,
+                                    "SModelS: best SR" ) )
             plt.tick_params( which='major', axis = 'both', direction = 'in',
                              length = 10, top = True, right = True)
             plt.tick_params( labelbottom=True, labelleft=True, labeltop=False,
@@ -1459,7 +1503,8 @@ class PaperPlot:
             x_vals = comb_excl["obsExclusion"]["x"]
             y_vals = comb_excl["obsExclusion"]["y"]
             y_vals = self.add_jitter ( y_vals, addJitter )
-            label = self._statModelLabel ( validationPlot, "SModelS: comb." )
+            label = self._smodelsLabel ( comb_typ,
+                    self._statModelLabel ( validationPlot, "SModelS: comb." ) )
             x_vals, y_vals = yvalsAreWidths ( y_label, x_vals, y_vals )
             self._addLifetimeAxis ( ax, y_label )
             self.plotLines ( ax, x_vals, y_vals, "red", "solid", label )
@@ -1489,11 +1534,8 @@ class PaperPlot:
         if orig_excl not in [ None, [] ] and "obsExclusion" in orig_excl:
             x_vals = orig_excl["obsExclusion"]["x"]
             y_vals = orig_excl["obsExclusion"]["y"]
-            label = "SModelS: CR comb."
-            # label = f"SModelS: CR comb. {num_cr} SRs+CRs {ver}"
-            if cr_is == "orig":
-                label = "SModelS: orig pyhf"
-                # label = f"SModelS: orig pyhf {num_sr} SRs + {num_cr} CRs"
+            label = self._smodelsLabel ( orig_typ, "SModelS: orig pyhf"
+                    if cr_is == "orig" else "SModelS: CR comb." )
             x_vals, y_vals = yvalsAreWidths ( y_label, x_vals, y_vals )
             self.plotLines ( ax, x_vals, y_vals, "blue", "solid", label )
 
@@ -1578,7 +1620,7 @@ class PaperPlot:
                     off_excl["expExclusion"]["y"],
                     "black", "solid", f'{exp_name} official')
 
-        plotOffSigmas = self.general_options["errorsForR"]
+        plotOffSigmas = self.general_options.get ( "errorsForR", False )
         if plotOffSigmas and not isPrefitExpected:
             for i in [ "expExclusionP1", "expExclusionM1" ]:
                 if i in off_excl and "x" in off_excl[i]:
@@ -1591,7 +1633,8 @@ class PaperPlot:
             x_vals, y_vals = yvalsAreWidths ( y_label, x_vals, y_vals )
             self._addLifetimeAxis ( ax, y_label )
             self.plotLines ( ax, x_vals, y_vals, "red", "dashed",
-                             "SModelS: best SR")
+                             self._smodelsLabel ( bestSR_typ,
+                                     "SModelS: best SR" ) )
             plt.tick_params( which='major', axis = 'both', direction = 'in',
                              length = 10, top = True, right = True )
             plt.tick_params( labelbottom=True, labelleft=True, labeltop=False,
@@ -1600,18 +1643,16 @@ class PaperPlot:
         if combSR and "expExclusion" in comb_excl:
             x_vals = comb_excl["expExclusion"]["x"]
             y_vals = comb_excl["expExclusion"]["y"]
-            label = self._statModelLabel ( validationPlot,
-                    "SModelS: orig pyhf" )
+            label = self._smodelsLabel ( comb_typ,
+                    self._statModelLabel ( validationPlot,
+                            "SModelS: orig pyhf" ) )
             self.plotGammaLines ( x_vals, y_vals, ax, label, y_label, color="red" )
 
         if orig_excl not in [ None, [], {} ] and "expExclusion" in orig_excl:
             x_vals = orig_excl["expExclusion"]["x"]
             y_vals = orig_excl["expExclusion"]["y"]
-            label = "SModelS: CR comb."
-            # label = f"SModelS: CR comb. {num_sr} SRs+CRs {ver}"
-            if cr_is == "orig":
-                label = "SModelS: orig pyhf"
-                # label = f"SModelS: orig pyhf {num_sr} SRs + {num_cr} CRs"
+            label = self._smodelsLabel ( orig_typ, "SModelS: orig pyhf"
+                    if cr_is == "orig" else "SModelS: CR comb." )
             center_x_vals, center_y_vals = self.plotGammaLines ( x_vals, y_vals,
                    ax, label, y_label, linestyle= None, color = "blue" )
             if "expExclusionP1" in orig_excl and "expExclusionM1" in orig_excl:
@@ -1725,6 +1766,15 @@ def defaultSpecificOptions () -> dict:
              "referenceId": "auto", # which analysis to compare against ([reference] section)
              "referenceValidationFolder": "validation", # folder of its validation data
              "show_points": False, "pdf_also": False }
+
+
+## the general options that the PaperPlot machinery evaluates; runValidation
+## consults this list to omit all other general options (data generation,
+## validation infrastructure, ...) when writing out the reproduce command
+## and when handing over option dictionaries. "show" is used by the callers,
+## "validationFolder" by the ValidationPlot when locating the validation data.
+usedGeneralOptions = [ "addLogo", "errorsForR", "expectationType", "show",
+                       "validationFolder" ]
 
 
 def _str2bool ( value : Union[bool,str] ) -> bool:

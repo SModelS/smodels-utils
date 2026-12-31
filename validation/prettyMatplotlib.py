@@ -348,6 +348,21 @@ def retrievePoints ( cs : contour ) -> list[list[dict]]:
         return exclusion_lines
     return exclusion_lines
 
+def getExclusionLineType ( validationPlot ) -> str:
+    """ determine the type tag under which the exclusion line is stored in
+        SModelS_ExclusionLines.json:
+        "comb" for SR-combined validations, "ul" for upper limit maps,
+        "bestSR" for efficiencyMap best-SR validations """
+    if validationPlot.combine:
+        return "comb"
+    for dataset in validationPlot.expRes.datasets:
+        ds_txnames = map ( str, dataset.txnameList )
+        if not validationPlot.txName in ds_txnames:
+            continue
+        if dataset.dataInfo.dataType == "upperLimit":
+            return "ul"
+    return "bestSR"
+
 def createSModelSExclusionJson( all_lines : dict, validationPlot ):
     """ create the SModelS_ExclusionLines.json exclusion files """
     npoints = sum ( [len(x) for x in all_lines.values() ] )
@@ -355,8 +370,7 @@ def createSModelSExclusionJson( all_lines : dict, validationPlot ):
         print( f"[prettyMatplotlib] {RED}Skipping creation of SModelS Exclusion JSON: no points{RESET}")
         return
 
-    if not validationPlot.combine: plot_type = "bestSR"
-    else: plot_type = "comb"
+    plot_type = getExclusionLineType ( validationPlot )
     axes = validationPlot.axes
     from validationHelpers import getAxisType, axisV2ToV3, getNiceAxes
     if getAxisType ( axes ) == "v2":
@@ -479,8 +493,7 @@ def createSModelSExclusionJsonV1( all_lines, validationPlot ):
         print( f"[prettyMatplotlib] {RED}Skipping creation of SModelS Exclusion JSON: no points{RESET}")
         return
 
-    if not validationPlot.combine: plot_type = "bestSR"
-    else: plot_type = "comb"
+    plot_type = getExclusionLineType ( validationPlot )
     axes = validationPlot.axes
     #store x,y points in json file
     plot_dict = {f"{validationPlot.txName}_{plot_type}_{axes}": {"obsExclusion":{'x':xobs,'y':yobs}, "expExclusion":{'x':xexp, 'y':yexp}}}
