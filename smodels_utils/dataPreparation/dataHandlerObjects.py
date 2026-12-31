@@ -215,6 +215,34 @@ class DataHandler(object):
                 values = [value for xv,value in ptDict.items() if not xv in self.xvars]
                 if self._positiveValues(values, strictlyPositive = strictlyPositive ):
                     self.data.append(ptDict)
+        self._checkForDuplicatePoints()
+
+    def _checkForDuplicatePoints ( self ):
+        """ check for data points that share the same coordinates.
+        Such points would silently overwrite each other once the data gets
+        stored, e.g. when a csv file contains more than one data block
+        (like an 'Expected' and an 'Observed' block), the values of the later
+        block replace the values of the first block.
+        In that case, stop with an explanatory error message. """
+        if not hasattr ( self, "data" ) or not self.data:
+            return
+        valuesSeen = {} # map coordinate tuple to the value seen first
+        for ptDict in self.data:
+            valueKeys = [ k for k in ptDict.keys()
+                          if k not in self.xvars and k != "constraint" ]
+            if not valueKeys: # no value at all (e.g. exclusion curves), nothing to overwrite
+                continue
+            key = tuple ( ( str(k), ptDict[k] ) for k in ptDict.keys()
+                          if k in self.xvars or k == "constraint" )
+            value = ptDict[ valueKeys[0] ]
+            if key in valuesSeen:
+                logger.error ( f"duplicate data point {dict(key)} found in ``{self.name}'' data read from {self.path}." )
+                logger.error ( f"the point is given twice, with value {valuesSeen[key]} and with value {value}." )
+                logger.error ( "The value of the second occurrence would silently overwrite the value of the first one." )
+                logger.error ( "Does the data file contain more than one data block (e.g. an 'Expected' and an 'Observed' block)?" )
+                logger.error ( "If so, split the data file so that each file contains only one block, or select the correct block via ``objectName''." )
+                sys.exit(-1)
+            valuesSeen[ key ] = value
 
     def __nonzero__(self):
 
